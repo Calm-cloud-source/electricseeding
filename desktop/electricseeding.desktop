@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Electric Seeding
+Name[zh_CN]=电驱播种
+Exec=/usr/lib/electricseeding/electricseeding-launch
+TryExec=/usr/lib/electricseeding/electricseeding-launch
+Icon=electricseeding
+Terminal=false
+Categories=Utility;

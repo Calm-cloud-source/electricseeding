@@ -1,0 +1,38 @@
+<RCC>
+    <qresource prefix="/images">
+        <file alias="equipment.png">equipment.png</file>
+        <file alias="turn.png">turn.png</file>
+        <file alias="speedometer.png">speedometer.png</file>
+        <file alias="handle.png">handle.png</file>
+        <file alias="left.png">left.png</file>
+        <file alias="right.png">right.png</file>
+        <file alias="foreward.png">foreward.png</file>
+        <file alias="info.png">info.png</file>
+        <file alias="return.png">return.png</file>
+        <file alias="reversal.png">reversal.png</file>
+        <file alias="seeder.png">seeder.png</file>
+        <file alias="seeder_1D.png">seeder_1D.png</file>
+        <file alias="steering_wheel.png">steering_wheel.png</file>
+        <file alias="sync.png">sync.png</file>
+        <file alias="add.png">add.png</file>
+        <file alias="sub.png">sub.png</file>
+        <file alias="info_selected.png">info_selected.png</file>
+        <file alias="mode.png">mode.png</file>
+        <file alias="mode_selected.png">mode_selected.png</file>
+        <file alias="charge.png">charge.png</file>
+        <file alias="charge_selected.png">charge_selected.png</file>
+        <file alias="spacing_default.png">spacing_default.png</file>
+        <file alias="spacing_selected.png">spacing_selected.png</file>
+        <file alias="speed.png">speed.png</file>
+        <file alias="speed_selected.png">speed_selected.png</file>
+        <file alias="fault.png">fault.png</file>
+        <file alias="fault_selected.png">fault_selected.png</file>
+        <file alias="params.png">params.png</file>
+        <file alias="params_selected.png">params_selected.png</file>
+        <file alias="settings.png">settings.png</file>
+        <file alias="settings_selected.png">settings_selected.png</file>
+        <file alias="delete.png">delete.png</file>
+        <file alias="location.png">location.png</file>
+        <file alias="remaining_warning.png">remaining_warning.png</file>
+    </qresource>
+</RCC>

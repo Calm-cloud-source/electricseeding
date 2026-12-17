@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+case "$1" in
+    remove|purge)
+        # 切换后清理旧包时，不影响另一个包已安装的同名服务。
+        if [ ! -f /lib/systemd/system/electricseeding.service ]; then
+            deb-systemd-helper disable electricseeding.service >/dev/null || true
+            if [ "$1" = purge ]; then
+                deb-systemd-helper purge electricseeding.service >/dev/null || true
+            fi
+        fi
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload
+        fi
+        ;;
+esac
+# 配置和日志作为运行数据保留，卸载不删除。

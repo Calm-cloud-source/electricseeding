@@ -1,0 +1,13 @@
+.vscode/
+CMakeUserPresets.json
+build/
+debug/
+bin/electricseeding
+release/
+*.user
+*.suo
+*.pdb
+__pycache__/
+apollo/
+task/
+*.tar.gz

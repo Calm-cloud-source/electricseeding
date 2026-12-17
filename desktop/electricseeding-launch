@@ -1,0 +1,4 @@
+#!/bin/sh
+
+export LD_LIBRARY_PATH="/usr/lib/electricseeding:/usr/lib/qt5/lib:/usr/lib/aarch64-linux-gnu/mali/${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /usr/bin/electricseeding "$@"

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+case "$1" in
+    remove|upgrade|deconfigure)
+        if [ -d /run/systemd/system ]; then
+            deb-systemd-invoke stop electricseeding.service || true
+        fi
+        if [ "$1" = remove ] && id linaro >/dev/null 2>&1 && \
+           [ -x /usr/lib/electricseeding/electricseeding-desktop-shortcut ]; then
+            su -s /bin/sh linaro -c '/usr/lib/electricseeding/electricseeding-desktop-shortcut remove' || true
+        fi
+        ;;
+esac

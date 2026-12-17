@@ -1,0 +1,15 @@
+[Unit]
+Description=Electric Seeding Application
+DefaultDependencies=no
+After=lightdm.service
+Requires=lightdm.service
+[Service]
+Type=simple
+User=linaro
+WorkingDirectory=/var/lib/electricseeding
+Environment="LD_LIBRARY_PATH=/usr/lib/electricseeding:/usr/lib/qt5/lib:/usr/lib/aarch64-linux-gnu/mali/" "DISPLAY=:0.0" "QML_XHR_ALLOW_FILE_READ=1"
+ExecStart=/usr/bin/electricseeding
+Restart=always
+RestartSec=1
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+MiSans Font Notice
+
+This software uses the MiSans font provided by Xiaomi Inc.
+
+Official website: https://hyperos.mi.com/font/en/
+Official download: https://hyperos.mi.com/font-download/MiSans.zip
+License agreement: MiSans-License-Agreement.pdf
+
+The MiSans font files remain subject to Xiaomi's MiSans Fonts Intellectual
+Property License Agreement. They must not be adapted, redeveloped, or
+distributed separately from works created using the font.

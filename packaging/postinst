@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+
+if [ "$1" = configure ]; then
+    chmod 0755 /usr/bin/electricseeding
+    # dpkg 会保留已有目录的权限，升级时也要确保桌面用户能访问启动脚本。
+    chmod 0755 /usr/lib/electricseeding \
+        /usr/lib/electricseeding/electricseeding-launch \
+        /usr/lib/electricseeding/electricseeding-desktop-shortcut
+    chmod 0755 /usr/share/electricseeding /usr/share/electricseeding/fonts
+    chmod 0644 /usr/share/electricseeding/fonts/*.ttf
+    chmod 0644 /usr/share/applications/electricseeding.desktop
+    chmod 0644 /usr/share/icons/hicolor/scalable/apps/electricseeding.svg
+    if ! id linaro >/dev/null 2>&1; then
+        echo "electricseeding requires the device user linaro" >&2
+        exit 1
+    fi
+    install -d -o linaro -g "$(id -gn linaro)" -m 0750 \
+        /var/lib/electricseeding /var/log/electricseeding
+    # 配置由APP首次启动生成，安装和升级都不写入INI内容。
+    if [ -f /var/lib/electricseeding/electricseeding.ini ]; then
+        chown "linaro:$(id -gn linaro)" /var/lib/electricseeding/electricseeding.ini
+    fi
+    # 以桌面用户身份创建快捷方式，避免将用户目录中的文件写成 root 所有。
+    if ! su -s /bin/sh linaro -c '/usr/lib/electricseeding/electricseeding-desktop-shortcut create'; then
+        echo "Could not create the electricseeding desktop shortcut for linaro" >&2
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        # systemctl enable electricseeding.service
+        # deb-systemd-invoke start electricseeding.service || true
+    fi
+fi

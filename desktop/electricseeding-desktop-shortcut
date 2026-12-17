@@ -1,0 +1,61 @@
+#!/bin/sh
+set -eu
+
+action=${1:?missing action}
+desktop_source=${2:-/usr/share/applications/electricseeding.desktop}
+marker='X-ElectricSeeding-Managed=true'
+
+# 不沿用安装进程可能设置的 root 用户配置目录。
+unset XDG_CONFIG_HOME
+desktop_dir=
+if command -v xdg-user-dir >/dev/null 2>&1; then
+    desktop_dir=$(xdg-user-dir DESKTOP 2>/dev/null) || desktop_dir=
+fi
+if [ -z "$desktop_dir" ] && [ -r "$HOME/.config/user-dirs.dirs" ]; then
+    desktop_dir=$(sed -n 's/^XDG_DESKTOP_DIR="\([^"]*\)"$/\1/p' "$HOME/.config/user-dirs.dirs" | tail -n 1)
+    case "$desktop_dir" in
+        '$HOME') desktop_dir=$HOME ;;
+        '$HOME/'*) desktop_dir="$HOME/${desktop_dir#\$HOME/}" ;;
+    esac
+fi
+case "$desktop_dir" in
+    /*) ;;
+    *) desktop_dir="$HOME/Desktop" ;;
+esac
+shortcut="${desktop_dir%/}/electricseeding.desktop"
+
+case "$action" in
+    create)
+        mkdir -p "$desktop_dir"
+        # 不覆盖用户已有的同名文件或符号链接。
+        if [ -L "$shortcut" ] || { [ -e "$shortcut" ] && ! grep -Fxq "$marker" "$shortcut"; }; then
+            echo "Desktop shortcut already exists: $shortcut" >&2
+            exit 0
+        fi
+        temp_file=$(mktemp "${desktop_dir%/}/.electricseeding.XXXXXX")
+        trap 'rm -f "$temp_file"' EXIT HUP INT TERM
+        cat "$desktop_source" > "$temp_file"
+        printf '%s\n' "$marker" >> "$temp_file"
+        chmod 0755 "$temp_file"
+        if [ -f "$shortcut" ] && cmp -s "$temp_file" "$shortcut"; then
+            chmod 0755 "$shortcut"
+        else
+            mv -f "$temp_file" "$shortcut"
+        fi
+        # GNOME 等桌面可能还需要用户会话中的信任标记；不影响 Xfce 或离线安装。
+        user_bus="/run/user/$(id -u)/bus"
+        if [ -S "$user_bus" ] && command -v gio >/dev/null 2>&1; then
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+                gio set "$shortcut" metadata::trusted true >/dev/null 2>&1 || true
+        fi
+        ;;
+    remove)
+        if [ ! -L "$shortcut" ] && [ -f "$shortcut" ] && grep -Fxq "$marker" "$shortcut"; then
+            rm -f "$shortcut"
+        fi
+        ;;
+    *)
+        echo "Unknown action: $action" >&2
+        exit 1
+        ;;
+esac
