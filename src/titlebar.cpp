@@ -17,7 +17,7 @@ QIcon resourceIcon(const QString &fileName)
 TitleBar::TitleBar(QWidget *parent)
     : QWidget(parent),
       m_closeButton(new QToolButton(this)),
-            m_minimizeButton(new QToolButton(this)),
+      m_minimizeButton(new QToolButton(this)),
       m_backHomeButton(new QToolButton(this)),
       m_applicationTitleLabel(new QLabel("YISU", this)),
       m_parameterTitleLabel(new QLabel("播种机参数设置", this)),
@@ -27,7 +27,7 @@ TitleBar::TitleBar(QWidget *parent)
     setGeometry(0, 0, 1280, 48);
     setStyleSheet(
         "#titleBar {"
-        "    background-color: #30373C;"
+        "    background-color: #203136;"
         "    border: none;"
         "    border-bottom: 1px solid rgba(0, 0, 0, 38);"
         "}");
@@ -49,13 +49,18 @@ TitleBar::TitleBar(QWidget *parent)
 
     m_closeButton->setObjectName("closeButton");
     m_closeButton->setGeometry(1240, 8, 32, 32);
-    m_closeButton->setText("");
+    m_closeButton->setText("×");
+    m_closeButton->setAccessibleName("关闭");
     m_closeButton->setStyleSheet(
         "#closeButton {"
         "    background-color: #FF5F57;"
         "    border: none;"
         "    border-radius: 8px;"
         "    color: rgba(255, 255, 255, 255);"
+        "    font-family: sans-serif;"
+        "    font-size: 24px;"
+        "    font-weight: 600;"
+        "    padding: 0;"
         "}"
         "#closeButton:hover { background-color: #FF746D; }"
         "#closeButton:pressed { background-color: #E64B43; }"
@@ -63,14 +68,18 @@ TitleBar::TitleBar(QWidget *parent)
 
     m_minimizeButton->setObjectName("minimizeButton");
     m_minimizeButton->setGeometry(1200, 8, 32, 32);
-    m_minimizeButton->setText("");
-    m_minimizeButton->setAccessibleName(tr("Minimize"));
+    m_minimizeButton->setText("−");
+    m_minimizeButton->setAccessibleName("最小化");
     m_minimizeButton->setStyleSheet(
         "#minimizeButton {"
         "    background-color: #FFBD2E;"
         "    border: none;"
         "    border-radius: 8px;"
-        "    color: rgba(255, 255, 255, 255);"
+        "    color: #30373C;"
+        "    font-family: sans-serif;"
+        "    font-size: 24px;"
+        "    font-weight: 600;"
+        "    padding: 0;"
         "}"
         "#minimizeButton:hover { background-color: #FFCA57; }"
         "#minimizeButton:pressed { background-color: #E0A321; }"

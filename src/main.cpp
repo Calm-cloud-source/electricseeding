@@ -17,6 +17,7 @@
 
 #include "profile.h"
 #include "mainwindow.h"
+#include "buttonsound.h"
 
 namespace {
 const char kAppBuildIdentity[] =
@@ -130,6 +131,10 @@ int main(int argc, char *argv[])
     QCoreApplication::setAttribute(Qt::AA_UseDesktopOpenGL);
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("electricseeding");
+
+    ButtonSoundPlayer buttonSound;
+    ButtonSoundFeedback buttonSoundFeedback([&buttonSound](ButtonSoundType type) { buttonSound.play(type); });
+    app.installEventFilter(&buttonSoundFeedback);
 
     Profile &profile = Profile::get_instance();
 #ifdef Q_OS_LINUX

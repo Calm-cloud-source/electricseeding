@@ -49,13 +49,21 @@ Sidebar::Sidebar(QWidget *parent)
     setGeometry(0, 48, 96, 752);
     setStyleSheet(
         "#sidebar {"
-        "    background-color: rgba(0, 0, 0, 13);"
-        "    border-right: 1px solid rgba(0, 0, 0, 51);"
+        "    background-color: #26383D;"
+        "    border-right: 1px solid #1B2C31;"
         "}"
         "#sidebar QToolButton {"
-        "    background-color: transparent;"
-        "    border: none;"
+        "    background-color: #F5F8F6;"
+        "    border: 1px solid #D4E1D9;"
+        "    border-radius: 10px;"
+        "    color: #30373C;"
+        "    font-family: MiSans;"
+        "    font-size: 16px;"
+        "    font-weight: 600;"
         "}"
+        "#sidebar QToolButton:checked, #sidebar QToolButton:pressed {"
+        " background-color: #2E89C9; color: white; border: none; }"
+        "#sidebar QToolButton:disabled { background-color: #D8DEDA; color: #6D7971; }"
     );
 
     QVBoxLayout *layout = new QVBoxLayout(this);
@@ -70,8 +78,10 @@ Sidebar::Sidebar(QWidget *parent)
         button->setObjectName(kSidebarButtonNames[i]);
         button->setFixedSize(80, 80);
         button->setCheckable(true);
-        button->setText("");
+        button->setText(kSidebarLabels[i]);
         button->setAccessibleName(kSidebarLabels[i]);
+        button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        button->setCursor(Qt::PointingHandCursor);
 
         QIcon icon;
         icon.addFile(":/images/" + QString(kSidebarIcons[i]),
@@ -79,7 +89,7 @@ Sidebar::Sidebar(QWidget *parent)
         icon.addFile(":/images/" + QString(kSidebarSelectedIcons[i]),
                      QSize(80, 80), QIcon::Normal, QIcon::On);
         button->setIcon(icon);
-        button->setIconSize(QSize(80, 80));
+        button->setIconSize(QSize(42, 42));
         m_buttonGroup->addButton(button, i);
 
         m_buttons.append(button);

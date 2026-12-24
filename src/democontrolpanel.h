@@ -16,9 +16,7 @@ class DemoControlPanel : public QWidget
 public:
     explicit DemoControlPanel(QWidget *parent = nullptr);
 
-    bool implementRaised() const;
-    void raiseImplement();
-    void setImplementLoweringEnabled(bool enabled);
+    void setMachineState(int state);
     void setRefillEnabled(bool enabled);
     int steeringAngle() const;
     // Signed ground speed: negative means reversing, independent of steering.
@@ -30,7 +28,6 @@ public:
 signals:
     void permissionChangeRequested(int level);
     void emergencyStopRequested();
-    void implementRaisedChanged(bool raised);
     void motionStateChanged(int speedKmh, int steeringDegrees);
     void steeringResetRequested();
     void seedRefillRequested(quint32 count);

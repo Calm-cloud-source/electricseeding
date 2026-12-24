@@ -1,0 +1,27 @@
+{
+  "version": 4,
+  "configurePresets": [
+    {
+      "name": "quectel-arm64-release",
+      "displayName": "Quectel 平板 ARM64 (Release)",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/device",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/aarch64-linux-gnu.cmake",
+        "CMAKE_C_COMPILER": "$env{HOME}/Desktop/Quectel/cpdevice-cross/bin/aarch64-none-linux-gnu-gcc",
+        "CMAKE_CXX_COMPILER": "$env{HOME}/Desktop/Quectel/cpdevice-cross/bin/aarch64-none-linux-gnu-g++",
+        "CMAKE_SYSROOT": "$env{HOME}/Desktop/Quectel/cpdevice-cross/sysroot",
+        "Qt5_DIR": "$env{HOME}/Desktop/Quectel/cpdevice-cross/sysroot/usr/lib/qt5/lib/cmake/Qt5",
+        "CMAKE_BUILD_TYPE": "Release",
+        "USE_CPCOMM": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "quectel-arm64-release",
+      "configurePreset": "quectel-arm64-release",
+      "jobs": 4
+    }
+  ]
+}

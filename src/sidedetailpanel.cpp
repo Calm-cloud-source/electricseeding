@@ -12,8 +12,8 @@ SideDetailPanel::SideDetailPanel(QWidget *parent)
     setGeometry(96, 48, 276, 752);
     setStyleSheet(
         "#sideDetailPanel {"
-        "    background-color: rgba(0, 0, 0, 13);"
-        "    border-right: 1px solid rgba(0, 0, 0, 38);"
+        "    background-color: #E4ECE7;"
+        "    border-right: 1px solid #C4D4C9;"
         "}"
     );
 

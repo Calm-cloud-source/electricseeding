@@ -3,7 +3,7 @@ set -eu
 
 if [ "$1" = configure ]; then
     chmod 0755 /usr/bin/electricseeding
-    # dpkg 会保留已有目录的权限，升级时也要确保桌面用户能访问启动脚本。
+    # 旧目录可能保留了过严的权限，升级时也要确保桌面用户可访问。
     chmod 0755 /usr/lib/electricseeding \
         /usr/lib/electricseeding/electricseeding-launch \
         /usr/lib/electricseeding/electricseeding-desktop-shortcut
@@ -21,7 +21,6 @@ if [ "$1" = configure ]; then
     if [ -f /var/lib/electricseeding/electricseeding.ini ]; then
         chown "linaro:$(id -gn linaro)" /var/lib/electricseeding/electricseeding.ini
     fi
-    # 以桌面用户身份创建快捷方式，避免将用户目录中的文件写成 root 所有。
     if ! su -s /bin/sh linaro -c '/usr/lib/electricseeding/electricseeding-desktop-shortcut create'; then
         echo "Could not create the electricseeding desktop shortcut for linaro" >&2
     fi

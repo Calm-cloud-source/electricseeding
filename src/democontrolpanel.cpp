@@ -1,7 +1,6 @@
 #include "democontrolpanel.h"
 #include "parameterpage.h"
 
-#include <QButtonGroup>
 #include <QFont>
 #include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
@@ -28,6 +27,27 @@ QFont panelFont(int pixelSize, const QString &style = "Medium")
     font.setPixelSize(pixelSize);
     font.setLetterSpacing(QFont::AbsoluteSpacing, 0);
     return font;
+}
+
+QIcon emergencyStopIcon()
+{
+    QPixmap image(72, 72);
+    image.setDevicePixelRatio(2);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    QPolygonF outline;
+    outline << QPointF(11, 2.5) << QPointF(25, 2.5)
+            << QPointF(33.5, 11) << QPointF(33.5, 25)
+            << QPointF(25, 33.5) << QPointF(11, 33.5)
+            << QPointF(2.5, 25) << QPointF(2.5, 11);
+    painter.setPen(QPen(Qt::white, 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPolygon(outline);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(Qt::white);
+    painter.drawRoundedRect(QRectF(12, 12, 12, 12), 1.5, 1.5);
+    return QIcon(image);
 }
 
 // Keep QSlider's keyboard, wheel and accessibility support, with the design's
@@ -147,7 +167,7 @@ QWidget *makeCard(const QString &name, int height, const QString &title,
     card->setObjectName(name);
     card->setFixedSize(332, height);
     card->setStyleSheet(QString(
-        "#%1 { background: white; border: 1px solid rgba(0,0,0,38); border-radius: 12px; }")
+        "#%1 { background: white; border: 1px solid #CDDDD3; border-radius: 12px; }")
         .arg(name));
 
     QLabel *image = new QLabel(card);
@@ -177,7 +197,7 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     setAttribute(Qt::WA_StyledBackground, true);
     setFixedSize(356, 600);
     setStyleSheet(
-        "#demoControlPanel { background: white; color: #111111; }"
+        "#demoControlPanel { background: #F0F5F2; color: #18372A; }"
         "#demoControlPanel QLabel { color: #111111; background: transparent; border: none; }");
     QGraphicsDropShadowEffect *shadow = new QGraphicsDropShadowEffect(this);
     shadow->setOffset(-8, 0);
@@ -189,10 +209,12 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(8);
     QWidget *header = new QWidget(this);
-    header->setFixedHeight(60);
+    header->setObjectName("demoPanelHeader");
+    header->setStyleSheet("#demoPanelHeader { background: #E2EEE7; border-bottom: 1px solid #C9DBD0; }");
+    header->setFixedHeight(64);
     QHBoxLayout *headerLayout = new QHBoxLayout(header);
     headerLayout->setContentsMargins(20, 0, 20, 0);
-    QLabel *title = new QLabel("", header);
+    QLabel *title = new QLabel("地头控制", header);
     title->setFixedSize(132, 29);
     title->setFont(panelFont(22));
     headerLayout->addWidget(title);
@@ -200,14 +222,21 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     QToolButton *emergencyStopButton = new QToolButton(header);
     emergencyStopButton->setObjectName("emergencyStopButton");
     emergencyStopButton->setText("急停");
-    emergencyStopButton->setFixedSize(80, 40);
+    emergencyStopButton->setIcon(emergencyStopIcon());
+    emergencyStopButton->setIconSize(QSize(36, 36));
+    emergencyStopButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    emergencyStopButton->setFixedSize(148, 52);
     emergencyStopButton->setAccessibleName("整机急停");
     emergencyStopButton->setCursor(Qt::PointingHandCursor);
-    emergencyStopButton->setFont(panelFont(20));
+    emergencyStopButton->setFont(panelFont(24, "Demibold"));
     emergencyStopButton->setStyleSheet(
-        "QToolButton { background: #EB292F; color: white; border: none; border-radius: 8px; }"
-        "QToolButton:hover { background: #D62529; }"
-        "QToolButton:pressed { background: #C51F23; }");
+        "QToolButton {"
+        " background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #DE303A, stop:1 #C21724);"
+        " color: white; border: 2px solid #A50F1B; border-radius: 12px; padding: 2px 8px; }"
+        "QToolButton:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
+        " stop:0 #EB414A, stop:1 #CF1B28); }"
+        "QToolButton:pressed { background: #AA1420; border-color: #7D0B14;"
+        " padding-top: 4px; padding-bottom: 0; }");
     connect(emergencyStopButton, &QToolButton::clicked, this, &DemoControlPanel::emergencyStopRequested);
     headerLayout->addWidget(emergencyStopButton);
     layout->addWidget(header);
@@ -243,10 +272,11 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     m_lowerButton->setObjectName("lowerImplementButton");
     m_lowerButton->setText("落播");
     m_lowerButton->setGeometry(166, 60, 154, 54);
-    QButtonGroup *implementGroup = new QButtonGroup(this);
     for (QToolButton *button : {m_raiseButton, m_lowerButton}) {
         button->setCheckable(true);
-        button->setCursor(Qt::PointingHandCursor);
+        // 地头起落只显示主控状态，不接受点击或键盘切换。
+        button->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        button->setFocusPolicy(Qt::NoFocus);
         button->setFont(panelFont(24));
         const QString corners = button == m_raiseButton
             ? "border-top-left-radius: 12px; border-bottom-left-radius: 12px;"
@@ -255,15 +285,7 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
             "QToolButton { background-color: #F2F2F2; color: #111111; border: none; padding: 0; "
             + corners + " } QToolButton:checked { background-color: #2E89C9; color: white; }"
             "QToolButton:disabled { background-color: #ECEFF1; color: #9DA2A8; }");
-        implementGroup->addButton(button);
     }
-    m_raiseButton->setChecked(true);
-    connect(m_raiseButton, &QToolButton::clicked, this, [this] {
-        emit implementRaisedChanged(true);
-    });
-    connect(m_lowerButton, &QToolButton::clicked, this, [this] {
-        emit implementRaisedChanged(false);
-    });
     cards->addWidget(implementCard);
 
     QWidget *steeringCard = makeCard("demoSteeringCard", 136, "转向", "turn.png", content);
@@ -374,19 +396,11 @@ void DemoControlPanel::setPermissionLevel(int level)
     }
 }
 
-bool DemoControlPanel::implementRaised() const
+void DemoControlPanel::setMachineState(int state)
 {
-    return m_raiseButton->isChecked();
-}
-
-void DemoControlPanel::raiseImplement()
-{
-    if (!implementRaised()) m_raiseButton->click();
-}
-
-void DemoControlPanel::setImplementLoweringEnabled(bool enabled)
-{
-    m_lowerButton->setEnabled(enabled);
+    // 有效整机状态中，只有2是抬播，其余均显示落播。
+    m_raiseButton->setChecked(state == 2);
+    m_lowerButton->setChecked(state >= 0 && state <= 5 && state != 2);
 }
 
 void DemoControlPanel::setRefillEnabled(bool enabled)

@@ -41,7 +41,6 @@
 
 namespace {
 
-// 保存结果弹窗自行绘制圆角边框，统一各设置页的提示样式。
 class SaveResultDialog : public QDialog
 {
 public:
@@ -112,14 +111,12 @@ double theoreticalSeedsPerMu(double rowSpacing, double plantSpacing)
     return kSquareMetersPerMu / (rowSpacing * plantSpacing);
 }
 
-// 参数页及其面板各有一组偏移位置，用作入场和退场动画的端点。
 const QRect kHomeContentGeometry(96, 48, 1184, 752);
 const QRect kParameterPageGeometry(0, 48, 1280, 752);
 const QRect kParameterPageOffsetGeometry(0, 56, 1280, 752);
 const QRect kParameterPanelGeometry(904, 0, 376, 752);
 const QRect kParameterPanelOffsetGeometry(924, 0, 376, 752);
 
-// INI 使用比较符号，轨迹组件用 0、1、2 分别表示大于、小于、等于。
 int comparisonFromText(const QString &operation)
 {
     if (operation == "<") {
@@ -165,7 +162,6 @@ QVector<TrajectoryColorRule> loadTrajectoryRules(Profile *profile)
     // 0 = #00C817,=,1
     // 1 = #FCB529,>,1
     // 2 = #EB292F,<,1
-    // 按配置顺序加载有效条目。配置缺失或所有条目无效时，使用内置规则。
     const int ruleCount = qBound(0, profile->get_int("rule", "count", 0), 64);
     for (int index = 0; index < ruleCount; ++index) {
         const std::string key = std::to_string(index);
@@ -205,7 +201,6 @@ QVector<TrajectoryColorRule> loadTrajectoryRules(Profile *profile)
     return rules;
 }
 
-// 停机轨迹使用固定灰色，沿用原有的配置加载接口。
 QColor loadShutdownColor(Profile *profile)
 {
     Q_UNUSED(profile);
@@ -295,7 +290,6 @@ void resetOpacity(QWidget *target)
         return;
     }
 
-    // 动画结束后恢复正常绘制，后续切换仍可复用该透明度效果。
     effect->setOpacity(1.0);
     effect->setEnabled(false);
 }
@@ -340,14 +334,12 @@ MainWindow::MainWindow(Profile *profile,
     m_content = new MainContentWidget(central);
     m_sideDetailPanel = new SideDetailPanel(central);
     m_parameterPage = new ParameterPage(central);
-    // 读取本地播种参数作为启动值，并将配置中的数值限制在界面和协议支持的范围内。
     if (m_profile != nullptr) {
         m_parameterPage->setParameters(
             qBound(1, m_profile->get_int("seeding", "widthCm", 480), 9999),
             qBound(1, m_profile->get_int("seeding", "rowCount", 8), 18),
             qBound(1, m_profile->get_int("seeding", "spacingTenthsCm", 200), 65535),
             qBound(1, m_profile->get_int("seeding", "holesPerRotation", 24), 65535));
-        // 系数缓存保存上次设置值。0x7F 表示本地没有记录。
         for (int row = 1; row <= 18; ++row) {
             const int percent = m_profile->get_int("coeff",
                 QString("row%1").arg(row).toStdString(), 0x7F);
@@ -355,7 +347,6 @@ MainWindow::MainWindow(Profile *profile,
         }
     }
 
-    // 记录侧栏按钮对应的详情页索引。参数页由主窗口单独管理。
     m_infoPage = new InfoDetailPage;
     m_detailPageIndexes[0] = m_sideDetailPanel->addPage(m_infoPage);
     m_seedFillPage = new SeedFillDetailPage;
@@ -387,7 +378,6 @@ MainWindow::MainWindow(Profile *profile,
         m_speedSourceSequence = sequence;
         m_pendingSpeedSources = mask;
     });
-    // 整机故障走主控复位指令，电机故障按所选行的位图下发复位。
     m_faultPage = new FaultDetailPage;
     connect(m_faultPage, &FaultDetailPage::machineFaultResetRequested, this, [this] {
         const uint8_t payload[6] = {};
@@ -400,7 +390,6 @@ MainWindow::MainWindow(Profile *profile,
     SettingsDetailPage *settingsDetailPage = new SettingsDetailPage;
     m_detailPageIndexes[6] = m_sideDetailPanel->addPage(settingsDetailPage);
 
-    // 参数页的株距和行距编辑值同步到详情页，作业参数由 applyParameters 统一更新。
     const auto syncPlantSpacing = [this]() {
         m_plantSpacingPage->setParameters(m_parameterPage->plantSpacingTenthsCm(), m_parameterPage->rowSpacingCm());
     };
@@ -415,13 +404,11 @@ MainWindow::MainWindow(Profile *profile,
     });
     connect(m_plantSpacingPage, &PlantSpacingDetailPage::spacingChangeRequested, this,
             [this](int spacing) {
-        // 快捷调整只替换株距，其余字段沿用已经应用的参数。
         saveParameters(m_appliedWidthCm, m_appliedRowCount, spacing, m_appliedHolesPerRotation);
     });
 
     settingsDetailPage->setRules(loadTrajectoryRules(m_profile), loadShutdownColor(m_profile));
 
-    // 编辑颜色规则时立即预览，点击保存才把规则写入本地配置。
     const auto applyTrajectoryColorRules = [this, settingsDetailPage]() {
         m_content->setTrajectoryColorRules(
             settingsDetailPage->rules(), settingsDetailPage->shutdownColor());
@@ -451,7 +438,6 @@ MainWindow::MainWindow(Profile *profile,
     connect(m_titleBar->minimizeButton(), &QToolButton::clicked, this, &MainWindow::showMinimized);
     connect(m_titleBar->backHomeButton(), &QToolButton::clicked, this, &MainWindow::restoreHomePage);
 
-    // 再次点击当前详情按钮会收起面板。第 8 个按钮打开独立的参数页。
     for (int i = 0; i < 8; ++i) {
         QToolButton *button = m_sidebar->buttonAt(i);
         if (button == nullptr) {
@@ -492,16 +478,10 @@ MainWindow::MainWindow(Profile *profile,
             &MainWindow::setControllerPermission);
 
     connect(motionPanel, &DemoControlPanel::emergencyStopRequested, this, [this] {
+        m_content->setAllMotorStartRequested(false);
         const uint8_t payload[6] = {};
         m_can.post_cmd(0x081, 0x00, payload);
         spdlog::info("Emergency stop requested");
-    });
-
-    connect(motionPanel, &DemoControlPanel::implementRaisedChanged, this, [this](bool raised) {
-        const uint8_t payload[6] = {};
-        // 新协议整机控制：0x12抬播、0x13落播，参数全0，不另发电机启停。
-        m_can.post_cmd(0x081, raised ? 0x12 : 0x13, payload);
-        spdlog::info("Headland implement request: {}", raised ? "raise" : "lower");
     });
 
     connect(m_content, &MainContentWidget::motorActionRequested, this,
@@ -520,7 +500,6 @@ MainWindow::MainWindow(Profile *profile,
 
     connect(m_seedFillPage, &SeedFillDetailPage::seedActionRequested, this,
             &MainWindow::sendMotorAction);
-    // 通信层回调通过 Qt 队列切回界面线程。值捕获保留帧数据，供稍后解码。
     m_can.set_receive_callback([this](uint32_t id, const std::array<uint8_t, 8> &data) {
         QMetaObject::invokeMethod(this, [this, id, data] { handleCanFrame(id, data); },
                                   Qt::QueuedConnection);
@@ -536,16 +515,18 @@ MainWindow::MainWindow(Profile *profile,
             m_content->invalidateMotorReports();
             m_infoPage->setSpeedValue("--");
             m_infoPage->setPressureValue("--");
+            m_content->setDashboardSpeed("--");
+            m_content->setDashboardPressure("--");
             m_infoPage->setMachineState(-1);
             m_speedPage->setEffectiveSources(0);
             m_content->demoControlPanel()->setPermissionLevel(-1);
+            m_content->demoControlPanel()->setMachineState(-1);
             m_seedFillPage->resetFeedback(); // 只清空该页反馈缓存，等待新上报。
             updateSettingsAccess();
         }, Qt::QueuedConnection);
     });
     m_can.set_error_callback([this](uint8_t sequence, uint8_t cmd, CanDevice::CommandError error) {
         QMetaObject::invokeMethod(this, [this, sequence, cmd, error] {
-            // 按命令和序号匹配当前请求，避免旧请求的错误影响后来提交的设置。
             const bool sendFailed = error == CanDevice::CommandError::SendFailed;
             if (cmd == 0x23 && m_coefficientSequence == sequence) {
                 finishRowSeedingCoefficient(sendFailed ? -1 : -2);
@@ -590,7 +571,6 @@ MainWindow::MainWindow(Profile *profile,
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
-    // 将鼠标和触摸坐标统一换算到编辑器内，外部按下时收起编辑器。
     if (m_coefficientEditor && m_coefficientEditor->isVisible()) {
         QPoint position;
         bool pressed = false;
@@ -612,7 +592,6 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    // 退出时清除待处理序号，让已经排入界面线程的应答失去匹配对象。
     m_speedSourceSequence = -1;
     m_parameterSaveSequence = -1;
     m_parameterQuerySequence = -1;
@@ -647,7 +626,6 @@ void MainWindow::restoreHomePage()
         return;
     }
 
-    // 从当前的位置和透明度开始退场，切换中途返回也能接续当前画面。
     const QRect pageStart = m_parameterPage->geometry();
     const QRect panelStart = m_parameterPage->sidePanel()->geometry();
     const qreal opacityStart = currentOpacity(m_parameterPage, 1.0);
@@ -681,13 +659,11 @@ void MainWindow::updateSettingsAccess()
 {
     const bool enabled = canOpenSettings();
     m_sidebar->buttonAt(7)->setEnabled(enabled);
-    // 株距快捷调整只有在收到有效的零车速时才启用。
     m_plantSpacingPage->setVehicleStopped(m_controllerSpeedKmh == 0.0);
 }
 
 void MainWindow::updateWorkStatistics()
 {
-    // 每次调用都重置计时基准，下一次只结算从本次调用起经过的时间。
     if (!m_workClock.isValid()) {
         m_workClock.start();
         return;
@@ -700,7 +676,9 @@ void MainWindow::updateWorkStatistics()
     // 时长只累计有效前进且整机处于播种状态的秒数，显示时换算为小时。
     m_workAreaMu += (m_controllerSpeedKmh / 3.6) * (m_appliedWidthCm / 100.0) * dt / kSquareMetersPerMu;
     m_workSeconds += dt;
-    m_infoPage->setAreaValue(QString::number(m_workAreaMu, 'f', 3));
+    const QString area = QString::number(m_workAreaMu, 'f', 3);
+    m_infoPage->setAreaValue(area);
+    m_content->setDashboardArea(area);
     m_infoPage->setDurationValue(QString::number(m_workSeconds / 3600.0, 'f', 3));
 }
 
@@ -728,7 +706,6 @@ void MainWindow::showParameterPage()
     m_pageAnimation->addAnimation(makeOpacityAnimation(
         m_parameterPage, 0.0, 1.0, 300, m_pageAnimation));
 
-    // 入场动画完成后收起主页，过渡过程中保留主页作为背景。
     connect(m_pageAnimation, &QParallelAnimationGroup::finished, this, [this]() {
         m_sidebar->hide();
         m_content->hide();
@@ -747,7 +724,6 @@ void MainWindow::showSideDetailPage(int buttonId, int pageIndex)
 {
     stopPanelAnimation();
 
-    // 从隐藏状态展开时让面板淡入，切换已打开的详情页时沿用面板当前位置。
     const bool wasHidden = !m_sideDetailPanel->isVisible();
     m_sideDetailPanel->setActiveButtonId(buttonId);
     m_sideDetailPanel->setCurrentPage(pageIndex);
@@ -789,7 +765,6 @@ void MainWindow::hideSideDetailPage()
 
     m_sideDetailPanel->setActiveButtonId(-1);
 
-    // 面板退出和主内容恢复全宽并行播放，结束后清除侧栏选中态。
     const QRect panelStart = m_sideDetailPanel->geometry();
     const QRect panelEnd(96, 48, 260, 752);
     const QRect contentStart = m_content->geometry();
@@ -929,7 +904,6 @@ void MainWindow::showMotorCoefficientEditor(int row)
     value->setReadOnly(true);
     value->setFocusPolicy(Qt::NoFocus);
     value->setFixedHeight(48);
-    // 没有本地记录时从 0% 开始编辑，标题旁仍显示“待设置”。
     value->setValue(previous == 0x7F ? 0 : previous);
     value->setPrefix(value->value() > 0 ? "+" : "");
     connect(minus, &QPushButton::clicked, value, [value] { value->setValue(value->value() - 1); });
@@ -962,7 +936,6 @@ void MainWindow::showMotorCoefficientEditor(int row)
     layout->addLayout(footer);
     editor->show();
     editor->raise();
-    // 应用级事件过滤器可收到落在其他控件上的点击和触摸。
     qApp->installEventFilter(this);
 }
 
@@ -985,7 +958,6 @@ void MainWindow::setRowSeedingCoefficient(int row, int percent)
         finishRowSeedingCoefficient(-1);
         return;
     }
-    // 等待主控应答时锁定数值和保存按钮，仍可关闭编辑器。
     if (m_coefficientEditor) {
         m_coefficientEditor->findChild<QWidget *>("coefficientControls")->setEnabled(false);
         m_coefficientEditor->findChild<QPushButton *>("coefficientSave")->setEnabled(false);
@@ -999,7 +971,6 @@ void MainWindow::setRowSeedingCoefficient(int row, int percent)
 void MainWindow::finishRowSeedingCoefficient(int result)
 {
     m_coefficientSequence = -1;
-    // 主控确认后记录系数，再尝试落盘。编辑器提前关闭也会完成这两步。
     bool savedLocally = false;
     if (result == 0) {
         m_rowSeedingCoefficients[m_pendingCoefficientRow - 1] = m_pendingCoefficientPercent;
@@ -1039,12 +1010,10 @@ void MainWindow::setControllerPermission(int level)
         return;
     }
     m_permissionSequence = sequence;
-    // 暂存请求的权限，主控应答成功后再刷新界面。
     m_pendingPermissionLevel = level;
     spdlog::info("Controller permission sent: level={} seq={}", level, sequence);
 }
 
-// CAN 打开和心跳恢复时查询参数与版本。每类查询同时最多保留一个待应答请求。
 void MainWindow::queryControllerInfo()
 {
     const uint8_t payload[6] = {};
@@ -1056,8 +1025,6 @@ void MainWindow::queryControllerInfo()
 
 void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
 {
-    // 主控应答帧的前三个字节依次为请求序号、命令码和结果码。
-    // 会更新界面或配置的应答需要匹配待处理序号。电机详情查询结果仅写日志。
     if (id == 0x142 && data[1] == 0x04) {
         if (m_permissionSequence != data[0]) return;
         m_permissionSequence = -1;
@@ -1151,6 +1118,7 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
         m_controllerSeeding = machineState == 1;
         m_infoPage->setMachineState(machineState);
         m_seedFillPage->setMachineState(machineState);
+        m_content->demoControlPanel()->setMachineState(machineState);
 
         // §1.2 定义车速为 int16，§5.1 写为 uint16，待统一。
         // 当前只使用协议明确的 0~20 km/h 范围。
@@ -1170,15 +1138,12 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
         const bool pressureValid =
             pressureRaw >= -2000 && pressureRaw <= 0;
 
-        m_infoPage->setSpeedValue(
-            speedValid
-                ? QString::number(speedRaw / 100.0, 'f', 2)
-                : "--");
-
-        m_infoPage->setPressureValue(
-            pressureValid
-                ? QString::number(pressureRaw / 100.0, 'f', 2)
-                : "--");
+        const QString speedText = speedValid ? QString::number(speedRaw / 100.0, 'f', 2) : "--";
+        const QString pressureText = pressureValid ? QString::number(pressureRaw / 100.0, 'f', 2) : "--";
+        m_infoPage->setSpeedValue(speedText);
+        m_infoPage->setPressureValue(pressureText);
+        m_content->setDashboardSpeed(speedText);
+        m_content->setDashboardPressure(pressureText);
 
         // bit0：种箱总预警；bit1~7：肥箱预警。
         // 这是预警状态，不能当作剩余粒数或空箱。
@@ -1208,7 +1173,6 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
         // Data7 保留，忽略。
     }
     else if (id == 0x1C4 && data[0] == 0x93) {
-        // 在线和正转状态各占三个字节，按低字节在前拼接，每一位对应一行电机。
         const quint32 onlineMask =
             quint32(data[1])
             | (quint32(data[2]) << 8)
@@ -1229,7 +1193,6 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
         }
     } 
     else if (id == 0x1C4 && data[0] == 0x94) {
-        // 这里是逐行缺种状态，用于更新各行电机卡片。
         const quint32 lowSeedMask =
             quint32(data[1])
             | (quint32(data[2]) << 8)
@@ -1241,7 +1204,6 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
         }
     }
     else if (id == 0x0C1 && data[0] == 0x81) {
-        // 故障事件帧携带行号、级别、事件类型和两字节故障码。
         const quint8 row = data[1];
         const quint8 severity = data[2];
         const quint8 event = data[3];
@@ -1249,7 +1211,6 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
             qFromLittleEndian<quint16>(data.data() + 4);
         spdlog::debug("Controller event: row={} severity={} event={} code=0x{:04X} parameter={} sequence={}",
                      row, severity, event, code, data[6], data[7]);
-        // 堵转发生或解除时同步该行卡片。协议行号从 1 开始，卡片下标从 0 开始。
         if (code == 0x0003 && severity >= 1 && severity <= 3 && event <= 1)
             m_content->setMotorBlocked(int(row) - 1, event == 0);
         if (severity >= 1 && severity <= 3 && event == 0 && (code == 0x0011 || code == 0x0012)
@@ -1278,7 +1239,6 @@ void MainWindow::applyParameters(int widthCm, int rowCount, int spacingTenthsCm,
     m_appliedRowCount = rowCount;
     m_appliedSpacingTenthsCm = spacingTenthsCm;
     m_appliedHolesPerRotation = holes;
-    // 同步充种页的行数、主页轨迹与电机卡片，以及信息页的参数显示。
     m_seedFillPage->setRowCount(m_appliedRowCount);
     m_content->setMotorRowCount(m_appliedRowCount);
     m_content->setSeedingParameters(m_appliedRowCount,
@@ -1317,7 +1277,6 @@ void MainWindow::saveParameters(int widthCm, int rowCount, int spacingTenthsCm, 
 
 void MainWindow::handleSpeedSourceResult(int result)
 {
-    // 主控应答成功后更新已选测速源。实时有效性由心跳帧单独刷新。
     if (result == 0) {
         m_speedPage->setSourceMask(m_pendingSpeedSources);
         return;
@@ -1344,7 +1303,6 @@ void MainWindow::handleParameterSaveResult(int result)
         return;
     }
 
-    // 主控接受参数后先应用到当前会话，再保存到本机。宽幅也随这一批参数一起保存。
     const auto parameters = m_pendingParameters;
     applyParameters(parameters.widthCm, parameters.rowCount, parameters.spacingTenthsCm, parameters.holes);
     m_parameterPage->setPlantSpacingTenthsCm(parameters.spacingTenthsCm);

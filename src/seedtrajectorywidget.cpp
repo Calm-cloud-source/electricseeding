@@ -22,7 +22,7 @@ constexpr float kCarSize = 100.0f;
 // 图片局部坐标以中心为 0，前方为正；绘图和落点共用这两个偏移。
 constexpr float kRearAxleOffset = 0.5f - 58.0f / 104.0f;
 constexpr float kBeamOffset = 0.5f - 88.0f / 104.0f;
-constexpr float kSeedSize = 6.0f;
+constexpr float kSeedSize = 7.0f;
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kWheelbaseMeters = 2.8; // 沿用原演示的轴距。
 constexpr double kHeadingResetRate = 20.0 * kPi / 180.0; // 回正速度上限：20°/秒。
@@ -133,7 +133,15 @@ void main() {
     vec2 distanceToLine = min(fract(grid), 1.0 - fract(grid)) * spacing;
     float line = clamp(0.5 * uDevicePixelRatio + 0.5
                        - min(distanceToLine.x, distanceToLine.y), 0.0, 1.0);
-    FragColor = vec4(vec3(244.0 / 255.0) * (1.0 - line * 12.0 / 255.0), 1.0);
+    vec2 majorGrid = grid / 5.0;
+    vec2 majorDistance = min(fract(majorGrid), 1.0 - fract(majorGrid)) * spacing * 5.0;
+    float majorLine = clamp(0.5 * uDevicePixelRatio + 0.5
+                            - min(majorDistance.x, majorDistance.y), 0.0, 1.0);
+    float vertical = clamp(gl_FragCoord.y / uViewportSizePixel.y, 0.0, 1.0);
+    vec3 surface = mix(vec3(0.965, 0.978, 0.968), vec3(0.990, 0.994, 0.989), vertical);
+    surface -= line * vec3(0.027, 0.030, 0.027);
+    surface -= majorLine * vec3(0.018, 0.020, 0.018);
+    FragColor = vec4(surface, 1.0);
 }
 )GLSL";
 
@@ -224,7 +232,7 @@ SeedTrajectoryWidget::SeedTrajectoryWidget(QWidget *parent)
     centerButton->setCursor(Qt::PointingHandCursor);
     centerButton->setAttribute(Qt::WA_NoMousePropagation);
     centerButton->setStyleSheet(
-        "QToolButton { background: white; color: #30373C; border: none;"
+        "QToolButton { background: white; color: #294B39; border: 1px solid #C7DBCE;"
         "border-radius: 8px; font-family: MiSans; font-size: 16px; }"
         "QToolButton:hover { background: #F9F9F9; }"
         "QToolButton:pressed { background: #EAEFF2; }");

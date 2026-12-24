@@ -8,6 +8,7 @@
 
 class QColor;
 class DemoControlPanel;
+class QLabel;
 class QScrollArea;
 class QToolButton;
 class SeedTrajectoryWidget;
@@ -23,9 +24,13 @@ public:
     void setTrajectoryColorRules(const QVector<TrajectoryColorRule> &rules,
                                  const QColor &shutdownColor);
     void setControllerMotion(double speedKmh, bool seeding);
+    void setDashboardSpeed(const QString &value);
+    void setDashboardArea(const QString &value);
+    void setDashboardPressure(const QString &value);
     void setSeedingParameters(int rows, double rowSpacingMeters, double plantSpacingMeters);
     bool markSeedingEvent(int row, quint8 value, quint16 code, quint8 sequence);
     void setMotorRowCount(int rowCount);
+    void setAllMotorStartRequested(bool start);
     void invalidateMotorReports();
     void setMotorRpm(int motorIndex, quint16 rpm);
     void setMotorOnline(int motorIndex, bool online);
@@ -46,14 +51,22 @@ protected:
 private:
     void updateChildLayout();
     void updateMotorCard(int motorIndex);
+    void updateAllMotorButtons();
     void updateSeedingRows();
+    void updateScrollHint();
 
     SeedTrajectoryWidget *m_seedingTrackChart;
     DemoControlPanel *m_demoControlPanel;
     QToolButton *m_demoButton;
     QWidget *m_trajectoryFrameOverlay;
+    QWidget *m_chartHeader;
+    QWidget *m_dashboard;
+    QLabel *m_dashboardSpeed;
+    QLabel *m_dashboardArea;
+    QLabel *m_dashboardPressure;
     QWidget *m_bottomBar;
     QScrollArea *m_bottomCardsScrollArea;
+    QLabel *m_cardScrollHint;
     QWidget *m_rightBottomPanel;
     QToolButton *m_openAllButton;
     QToolButton *m_closeAllButton;
@@ -62,6 +75,7 @@ private:
     QVector<int> m_motorOnline; // -1 未上报，0 离线，1 在线。
     QVector<int> m_motorForward; // -1 未知，0 反转或停止，1 正转。
     QVector<bool> m_motorSeedLow;
+    QVector<bool> m_motorStartRequested; // 仅记录启停操作，用于下次点击切换，不代表实际运行状态。
     int m_motorRowCount;
 };
 

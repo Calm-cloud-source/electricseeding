@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(electricseeding VERSION 1.0.2 LANGUAGES C CXX)
+project(electricseeding VERSION 1.0.4 LANGUAGES C CXX)
 
 
 set(CMAKE_CXX_STANDARD 11)
@@ -19,6 +19,8 @@ add_subdirectory(third_party/spdlog-1.17.0 EXCLUDE_FROM_ALL)
 
 add_executable(electricseeding 
     resources/resources.qrc
+    src/buttonsound.cpp
+    src/buttonsound.h
     src/profile.cpp
     src/profile.h
     src/democontrolpanel.cpp
@@ -64,6 +66,16 @@ target_link_libraries(electricseeding PRIVATE
     spdlog::spdlog
     Qt5::Widgets
 )
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # 动态加载设备上的 ALSA；缺少运行库时不影响程序启动。
+    find_path(ALSA_INCLUDE_DIR alsa/asoundlib.h)
+    if(ALSA_INCLUDE_DIR)
+        target_include_directories(electricseeding PRIVATE "${ALSA_INCLUDE_DIR}")
+        target_compile_definitions(electricseeding PRIVATE HAVE_ALSA_SOUND)
+    else()
+        message(WARNING "ALSA headers not found; button sound will be disabled")
+    endif()
+endif()
 if(UNIX)
     find_package(Threads REQUIRED)
     target_link_libraries(electricseeding PRIVATE Threads::Threads)
@@ -146,7 +158,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "YISU electric seeding application")
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-    set(CPACK_DEBIAN_PACKAGE_RELEASE 5)
+    set(CPACK_DEBIAN_PACKAGE_RELEASE 9)
     set(CPACK_DEBIAN_PACKAGE_SECTION utils)
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
         set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE arm64)
