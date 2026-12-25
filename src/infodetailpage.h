@@ -7,6 +7,7 @@ class QLabel;
 
 class InfoDetailPage : public QWidget
 {
+    Q_OBJECT
 public:
     explicit InfoDetailPage(QWidget *parent = nullptr);
 
@@ -24,6 +25,9 @@ public:
     void setFertilizerWarning(int warningMask); // -1未收到，0正常，非零预警。
     void setAbnormalValue(const QString &value);
     void setControllerVersion(int major, int minor, int build, int protocol);
+
+signals:
+    void upgradeRequested();
 
 private:
     QLabel *m_widthValueLabel;

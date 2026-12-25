@@ -1,0 +1,12 @@
+[Unit]
+Description=Electric Seeding signed update socket
+
+[Socket]
+ListenStream=/run/electricseeding-ota.sock
+SocketUser=linaro
+SocketMode=0600
+Accept=yes
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

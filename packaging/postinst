@@ -17,6 +17,8 @@ if [ "$1" = configure ]; then
     fi
     install -d -o linaro -g "$(id -gn linaro)" -m 0750 \
         /var/lib/electricseeding /var/log/electricseeding
+    install -d -o root -g root -m 0755 /var/lib/electricseeding-ota
+    install -d -o root -g root -m 0700 /var/lib/electricseeding-ota/staging
     # 配置由APP首次启动生成，安装和升级都不写入INI内容。
     if [ -f /var/lib/electricseeding/electricseeding.ini ]; then
         chown "linaro:$(id -gn linaro)" /var/lib/electricseeding/electricseeding.ini
@@ -26,6 +28,16 @@ if [ "$1" = configure ]; then
     fi
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload
+        if ! systemctl enable --now electricseeding-ota.socket; then
+            echo "Could not enable electricseeding update service" >&2
+        fi
+        if ! systemctl enable --now electricseeding-time-sync.timer; then
+            echo "Could not enable electricseeding automatic time synchronization" >&2
+        fi
+        if ! systemctl enable --now electricseeding-dns-check.timer; then
+            echo "Could not enable electricseeding DNS checks" >&2
+        fi
+        systemctl --no-block start electricseeding-dns-check.service || true
         # systemctl enable electricseeding.service
         # deb-systemd-invoke start electricseeding.service || true
     fi

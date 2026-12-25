@@ -173,15 +173,7 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
             slide->start();
         });
         updateAppearance(source->isChecked());
-        QVBoxLayout *nameLayout = new QVBoxLayout;
-        nameLayout->setSpacing(2);
-        nameLayout->addWidget(name);
-        QLabel *availability = new QLabel("未上报", source);
-        availability->setAttribute(Qt::WA_TransparentForMouseEvents);
-        availability->setStyleSheet("background: transparent; border: none; color: #888888; font-size: 13px;");
-        nameLayout->addWidget(availability);
-        m_availability.append(availability);
-        sourceLayout->addLayout(nameLayout, 1);
+        sourceLayout->addWidget(name, 1);
         sourceLayout->addWidget(toggle);
         contentLayout->addWidget(source);
         m_sources.append(source);
@@ -210,10 +202,4 @@ void SpeedDetailPage::setSourceMask(quint8 mask)
 {
     for (int i = 0; i < m_sources.size(); ++i)
         m_sources[i]->setChecked((mask & (1u << i)) != 0);
-}
-
-void SpeedDetailPage::setEffectiveSources(quint8 mask)
-{
-    for (int i = 0; i < m_availability.size(); ++i)
-        m_availability[i]->setText(mask & (1u << i) ? "有效" : "不可用");
 }

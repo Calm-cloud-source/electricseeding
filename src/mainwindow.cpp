@@ -13,6 +13,7 @@
 #include "sidedetailpanel.h"
 #include "speeddetailpage.h"
 #include "titlebar.h"
+#include "upgradedialog.h"
 
 #include <QAbstractAnimation>
 #include <QApplication>
@@ -349,6 +350,17 @@ MainWindow::MainWindow(Profile *profile,
 
     m_infoPage = new InfoDetailPage;
     m_detailPageIndexes[0] = m_sideDetailPanel->addPage(m_infoPage);
+    connect(m_infoPage, &InfoDetailPage::upgradeRequested, this, [this] {
+        UpgradeDialog dialog([this] {
+            return m_controllerSeeding || m_controllerSpeedKmh > 0.05;
+        }, this);
+        connect(&dialog, &UpgradeDialog::installStarted, this, [this, &dialog] {
+            dialog.accept();
+            close(); // 保留既有关闭流程，先停止播种并释放 CAN。
+            QCoreApplication::quit();
+        });
+        dialog.exec();
+    });
     m_seedFillPage = new SeedFillDetailPage;
     connect(m_content, &MainContentWidget::motorVisibilityChanged,
             m_seedFillPage, &SeedFillDetailPage::setMotorVisible);
@@ -518,7 +530,6 @@ MainWindow::MainWindow(Profile *profile,
             m_content->setDashboardSpeed("--");
             m_content->setDashboardPressure("--");
             m_infoPage->setMachineState(-1);
-            m_speedPage->setEffectiveSources(0);
             m_content->demoControlPanel()->setPermissionLevel(-1);
             m_content->demoControlPanel()->setMachineState(-1);
             m_seedFillPage->resetFeedback(); // 只清空该页反馈缓存，等待新上报。
@@ -1128,7 +1139,6 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
             qFromLittleEndian<qint16>(data.data() + 4);
 
         const quint8 effectiveSources = data[7] & 0x07;
-        m_speedPage->setEffectiveSources(effectiveSources); // 实际有效源，与配置选择掩码分开显示。
         const bool speedValid =
             speedRaw >= 0 && speedRaw <= 2000 && effectiveSources != 0;
         m_controllerSpeedKmh = speedValid ? speedRaw / 100.0 : -1.0;

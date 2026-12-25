@@ -1,0 +1,12 @@
+[Unit]
+Description=Check DNS for Electric Seeding updates
+After=NetworkManager.service
+ConditionPathExists=/usr/bin/nmcli
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+NoNewPrivileges=yes
+ExecStart=/usr/bin/python3 /usr/lib/electricseeding/dns-check.py
+TimeoutStartSec=120

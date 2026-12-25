@@ -16,3 +16,5 @@ task/
 *.tar.gz
 *.zip
 *.deb
+private.pem
+*.key

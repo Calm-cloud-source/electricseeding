@@ -10,6 +10,15 @@ case "$1" in
                 deb-systemd-helper purge electricseeding.service >/dev/null || true
             fi
         fi
+        if [ ! -f /lib/systemd/system/electricseeding-ota.socket ]; then
+            deb-systemd-helper disable electricseeding-ota.socket >/dev/null || true
+        fi
+        if [ ! -f /lib/systemd/system/electricseeding-time-sync.timer ]; then
+            deb-systemd-helper disable electricseeding-time-sync.timer >/dev/null || true
+        fi
+        if [ ! -f /lib/systemd/system/electricseeding-dns-check.timer ]; then
+            deb-systemd-helper disable electricseeding-dns-check.timer >/dev/null || true
+        fi
         if [ -d /run/systemd/system ]; then
             systemctl daemon-reload
         fi

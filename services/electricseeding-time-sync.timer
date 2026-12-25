@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically synchronize Electric Seeding tablet time
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=2min
+AccuracySec=10s
+Unit=electricseeding-time-sync.service
+
+[Install]
+WantedBy=timers.target

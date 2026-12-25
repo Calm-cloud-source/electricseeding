@@ -158,10 +158,10 @@ cp CMakeUserPresets.example.json CMakeUserPresets.json
 
 模板默认 SDK 位于 `~/Desktop/Quectel/cpdevice-cross`；如果实际位置不同，请修改 `CMakeUserPresets.json` 中的路径。本机预设不提交到 Git，不要用模板覆盖已有的本机配置。
 
-使用 `quectel-arm64-release` 用户预设交叉编译，产物为 `build/device/electricseeding_1.0.4-9_arm64.deb`：
+使用 `quectel-arm64-release` 用户预设交叉编译，新建构建目录时默认产物为 `build/device/electricseeding_1.0.4-18_arm64.deb`：
 
 ~~~sh
-cmake --preset quectel-arm64-release
+cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=18
 cmake --build --preset quectel-arm64-release
 cpack --config build/device/CPackConfig.cmake -B build/device -G DEB
 ~~~
@@ -171,14 +171,73 @@ cpack --config build/device/CPackConfig.cmake -B build/device -G DEB
 `master` 演示版包名为 `electricseedingd_1.0.0-1_arm64.deb`；两个包互斥并互相替换，共用程序入口和服务。演示版配置／日志分别位于 `/var/lib/electricseedingd/`、`/var/log/electricseedingd/`，与真机数据独立；切换时各自保留。换版本直接执行 `sudo apt install ./对应包名.deb`，无需手动卸载。换回真机须使用包含替换声明的新包，旧包不保证反向切换。
 
 ~~~sh
-sudo apt install ./electricseeding_1.0.4-9_arm64.deb
+sudo apt install ./electricseeding_1.0.4-18_arm64.deb
 ~~~
 
-安装时自动为 `linaro` 创建桌面快捷方式，也可在应用菜单搜索“电驱播种”；已有同名用户文件不会被覆盖。若桌面提示信任启动器，选择“允许启动”或“信任并启动”。安装不会自动启用或启动服务；升级或切换版本时先停止旧服务。安装脚本创建由linaro拥有的配置和日志目录，不写入INI；APP首次启动生成默认值，后续升级保留配置内容。旧INI不自动迁移；需要保留时，先停止服务，再复制到上述唯一配置路径、授予linaro写权限后启动。之前手动放在 `/etc/systemd/system/` 的同名服务会优先于包内服务，安装前需先迁移该旧服务文件。
+安装时自动为 `linaro` 创建桌面快捷方式，也可在应用菜单搜索“电驱播种”；已有同名用户文件不会被覆盖。若桌面提示信任启动器，选择“允许启动”或“信任并启动”。安装不会自动启用 APP 自启动服务，但会启用升级服务、自动校时和 DNS 检查；升级或切换版本时先停止旧 APP 服务。安装脚本创建由linaro拥有的配置和日志目录，不写入INI；APP首次启动生成默认值，后续升级保留配置内容。旧INI不自动迁移；需要保留时，先停止服务，再复制到上述唯一配置路径、授予linaro写权限后启动。之前手动放在 `/etc/systemd/system/` 的同名服务会优先于包内服务，安装前需先迁移该旧服务文件。
 
 卸载用 `sudo apt remove electricseeding`；配置和日志作为运行数据保留，purge同样不删除。服务权限沿用设备已有linaro用户；SPI、GPIO及桌面访问仍需具备原来的设备权限。
 
 只从构建目录运行程序时，Linux也使用上述配置／日志路径；未安装过DEB时需先创建这两个目录并授予运行用户写权限。
+
+## 平板自动校时
+
+安装 `1.0.4-17` 后，systemd 自动启动 `electricseeding-time-sync.timer`，开机后和联网期间执行校时。失败时每 2 分钟重试；成功后约 6 小时再次校对。程序从两个结果一致的 NTP 服务器获取时间，写入系统时钟；找到 `hwclock` 时也尝试按系统已有配置写入硬件时钟。不会修改设备的时区或关闭系统已有的其他时间服务。
+
+校时需要平板能解析并访问外网 NTP 服务器的 UDP 123 端口。时间服务器使用普通未认证的 NTP，两个服务器的一致性检查只能减少偶发错误，并不能防止网络攻击。未联网时不能获取实际时间；若重启离线仍恢复到旧时间，需要检查平板 RTC、供电电池和系统的 `hwclock` 支持。
+
+在平板上检查状态：
+
+~~~sh
+date
+systemctl status electricseeding-time-sync.timer
+journalctl -u electricseeding-time-sync.service -n 30 --no-pager
+/usr/bin/python3 /usr/lib/electricseeding/time-sync.py --check
+~~~
+
+最后一条仅查询两个时间服务器，不会修改系统或硬件时钟。卸载 APP 包时自动停止校时定时器。
+
+## 升级网络 DNS 检查
+
+安装 `1.0.4-18` 后，程序在开机、NetworkManager 网络连接变化后和每约 2 分钟检查 GitHub 更新域名。仅当系统连续两次不能解析更新域名、备用 DNS `223.6.6.6` 可以解析，且当前连接是没有自定义 DNS 的单个 Wi-Fi／有线 DHCP 网络时，才通过 NetworkManager 为当前活动连接临时使用该备用 DNS。DNS 明确拒绝域名、存在 VPN／其他活动网络或保存了自定义 DNS 时，不自动修改。网络断开或重新连接后临时设置消失，新网络会重新检查；正常网络不修改。
+
+临时 DNS 对整台平板生效，也可能影响内网域名解析；修改的是活动连接，不写入保存的网络配置。换网络、重启后可能需要等待检查完成。备用 DNS 不可达、无网络、目标服务器无法连接或 TLS／系统时间有问题时，此功能不能保证下载成功；原来的 HTTPS 证书和升级包签名校验不会关闭。切换后如仍无法解析，临时设置保留到断开当前连接；卸载应用也不会强制重置活动连接，重新连接即可恢复原配置。需要 NetworkManager、`nmcli`、`ip`、`getent` 和 systemd，其他网络管理方式不自动修改。
+
+查看检查结果，或只检查而不修改设置：
+
+~~~sh
+systemctl status electricseeding-dns-check.timer
+journalctl -u electricseeding-dns-check.service -n 30 --no-pager
+python3 /usr/lib/electricseeding/dns-check.py --check
+~~~
+
+需要关闭自动检查时，可执行 `sudo systemctl disable --now electricseeding-dns-check.timer` 和 `sudo systemctl mask --now electricseeding-dns-check.service`，然后重新连接网络恢复原活动配置。恢复自动检查可执行 `sudo systemctl unmask electricseeding-dns-check.service` 和 `sudo systemctl enable --now electricseeding-dns-check.timer`。
+
+## APP 升级
+
+首次使用升级功能时，先在平板上手动安装包含修复版升级服务的 `1.0.4-11` 或更新版本。`1.0.4-10` 和 `1.0.4-10.1` 的升级服务存在本地包安装错误，需先手动安装修复版。安装依赖 `python3`、`openssl` 和 systemd；安装脚本会启用升级服务的 socket。系统仍以 `linaro` 用户运行 APP，安装由独立服务执行。升级前必须确保设备安全停机、供电稳定。主控和分控升级入口仅作预留，不执行固件操作。
+
+打开 APP 左侧“信息”页面，点击标题栏的“升级中心”：
+
+1. 联网后点击“检查更新”，程序比较当前安装版本与 GitHub 最新发布版本，显示有新版本或当前已是最新版本。检查只读取发布信息，不下载或安装；带版本号的安装包以文件名推断版本，旧固定文件名以发布标签（如 `v1.0.4-17`）推断版本，实际安装前仍会校验包内版本。检查更新使用默认 GitHub 更新源，填写自定义地址时需先清空地址。
+2. 仅发现新版本时显示“下载更新”，点击后下载此次检查到的 ARM64 安装包和对应签名，无需输入地址；也兼容旧的 `electricseeding_latest_arm64.deb` 文件名。点“更改下载地址”可临时输入其他 HTTP／HTTPS 地址，输入后点击“下载指定地址”；自定义地址会从同一地址加 `.sig` 下载签名，HTTPS 不会重定向到 HTTP。还可以从本地或 U 盘选择 `.deb`，同目录需有同名的 `.deb.sig` 签名文件。
+3. 点击“校验并安装”，确认设备已停机。升级服务先复制文件、验证数字签名，检查包名、系统架构及版本；只允许升级 `electricseeding`，并要求新版本高于当前版本。
+4. 校验通过后 APP 关闭，独立服务安装并尝试重新打开 APP。下次打开升级中心可查看安装结果。安装期间不要断电；此功能不保证断电恢复或自动回滚。
+
+下载和签名成功不等于安装成功。升级服务使用空的软件源安装已验签的本地包，不联网获取新依赖；如果后续包增加了依赖，需要先在设备上准备。APP 配置与日志沿用现有目录，不因升级主动清除。
+
+发布新版本时，在构建电脑上提高 Debian 发行号（必须高于平板已安装的版本），重新编译、打包并签名。例如：
+
+~~~sh
+cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=19
+cmake --build --preset quectel-arm64-release
+cpack --config build/device/CPackConfig.cmake -B build/device -G DEB
+sh scripts/sign-update.sh build/device/electricseeding_1.0.4-19_arm64.deb
+~~~
+
+将生成的 `electricseeding_1.0.4-19_arm64.deb` 和 `electricseeding_1.0.4-19_arm64.deb.sig` 一起上传到 GitHub 的新 Release，并发布为最新版本；仓库需允许平板匿名访问，平板也必须能访问 GitHub API。每个 Release 只上传一个带版本号的 ARM64 安装包，文件名和发布标签中的版本号必须与包内版本一致，签名文件名必须是完整安装包名加 `.sig`。新程序优先识别带版本号的文件，也兼容旧的固定文件名；旧版程序若要在线升级，发布中还需提供固定名称 `electricseeding_latest_arm64.deb` 及其 `.sig` 副本，或改用 U 盘安装。若使用其他下载服务，同一路径加 `.sig` 也必须能下载到签名。签名私钥默认在构建电脑的 `~/.local/share/electricseeding-ota/private.pem`，不在 Git 仓库和安装包中；请妥善离线备份并保护，丢失后现有设备无法直接接受新签名。可使用 `ELECTRICSEEDING_SIGNING_KEY` 指定私钥路径；公钥存放于 `packaging/ota-public-key.pem`。
+
+本地升级验证可先手动安装 `1.0.4-11`，再使用签名的 `1.0.4-11.1` 测试包；两者功能相同，仅用于测试安装流程。修复版安装失败后可查看升级中心提示和 `sudo cat /var/lib/electricseeding-ota/install.log`，也可查看系统日志 `sudo journalctl -u 'electricseeding-ota@*'`。安装日志包含上次 APT 安装失败的输出，仅 root 可读取；必要时使用已验证的安装包手动修复。
 
 ## Git 版本保存
 

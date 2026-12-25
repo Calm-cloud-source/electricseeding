@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically check DNS for Electric Seeding updates
+
+[Timer]
+OnBootSec=20s
+OnUnitInactiveSec=2min
+AccuracySec=10s
+Unit=electricseeding-dns-check.service
+
+[Install]
+WantedBy=timers.target

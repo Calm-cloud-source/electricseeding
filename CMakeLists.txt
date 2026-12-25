@@ -10,7 +10,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt5 REQUIRED COMPONENTS Widgets)
+find_package(Qt5 REQUIRED COMPONENTS Widgets Network)
 
 option(USE_CPCOMM "Use the device CPComm SPI CAN instead of SocketCAN" ON)
 set(CPCOMM_SDK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/CPSDK" CACHE PATH "CPComm SDK directory")
@@ -58,6 +58,8 @@ add_executable(electricseeding
     src/speeddetailpage.h
     src/titlebar.cpp
     src/titlebar.h
+    src/upgradedialog.cpp
+    src/upgradedialog.h
 )
 
 target_compile_definitions(electricseeding PRIVATE APP_VERSION="${PROJECT_VERSION}")
@@ -65,6 +67,7 @@ target_compile_definitions(electricseeding PRIVATE APP_VERSION="${PROJECT_VERSIO
 target_link_libraries(electricseeding PRIVATE
     spdlog::spdlog
     Qt5::Widgets
+    Qt5::Network
 )
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # 动态加载设备上的 ALSA；缺少运行库时不影响程序启动。
@@ -132,9 +135,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         FILE_PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ
         DIRECTORY_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
         FILES_MATCHING PATTERN "*.ttf")
-    install(FILES services/electricseeding.service DESTINATION /lib/systemd/system)
+    install(FILES services/electricseeding.service services/electricseeding-ota.socket
+        services/electricseeding-ota@.service services/electricseeding-time-sync.service
+        services/electricseeding-time-sync.timer services/electricseeding-dns-check.service
+        services/electricseeding-dns-check.timer DESTINATION /lib/systemd/system)
     install(PROGRAMS desktop/electricseeding-launch desktop/electricseeding-desktop-shortcut
         DESTINATION lib/electricseeding)
+    install(PROGRAMS scripts/ota-updater.py scripts/time-sync.py scripts/dns-check.py DESTINATION lib/electricseeding)
+    install(PROGRAMS scripts/electricseeding-nm-dispatcher
+        DESTINATION /etc/NetworkManager/dispatcher.d)
+    install(FILES packaging/ota-public-key.pem DESTINATION share/electricseeding)
     install(FILES desktop/electricseeding.desktop DESTINATION share/applications
         PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
     install(FILES desktop/electricseeding.svg DESTINATION share/icons/hicolor/scalable/apps
@@ -158,7 +168,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "YISU electric seeding application")
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-    set(CPACK_DEBIAN_PACKAGE_RELEASE 9)
+    set(ELECTRICSEEDING_DEBIAN_RELEASE "18" CACHE STRING "Debian package release number")
+    set(CPACK_DEBIAN_PACKAGE_RELEASE "${ELECTRICSEEDING_DEBIAN_RELEASE}")
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "python3 (>= 3.6), openssl")
     set(CPACK_DEBIAN_PACKAGE_SECTION utils)
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
         set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE arm64)

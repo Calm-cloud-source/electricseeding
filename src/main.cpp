@@ -15,6 +15,13 @@
 #include <cstring>
 #include <vector>
 
+#ifdef Q_OS_LINUX
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+#endif
+
 #include "profile.h"
 #include "mainwindow.h"
 #include "buttonsound.h"
@@ -22,6 +29,20 @@
 namespace {
 const char kAppBuildIdentity[] =
     "electricseeding " APP_VERSION " built=" __DATE__ " " __TIME__;
+
+bool updateInProgress()
+{
+#ifdef Q_OS_LINUX
+    const int fd = ::open("/var/lib/electricseeding-ota/update.lock", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    const int result = ::flock(fd, LOCK_SH | LOCK_NB);
+    const int error = errno;
+    ::close(fd);
+    return result != 0 && (error == EWOULDBLOCK || error == EAGAIN);
+#else
+    return false;
+#endif
+}
 
 struct LoggingSettings
 {
@@ -126,6 +147,11 @@ int main(int argc, char *argv[])
         if (std::strcmp(argv[i], "--version") == 0) {
             return std::puts(kAppBuildIdentity) < 0 ? 1 : 0;
         }
+    }
+
+    if (updateInProgress()) {
+        std::fputs("APP update in progress; please wait before starting.\n", stderr);
+        return 1;
     }
 
     QCoreApplication::setAttribute(Qt::AA_UseDesktopOpenGL);

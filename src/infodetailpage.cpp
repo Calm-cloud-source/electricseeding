@@ -174,6 +174,17 @@ InfoDetailPage::InfoDetailPage(QWidget *parent)
     );
     titleLayout->addWidget(title);
     titleLayout->addStretch();
+    QToolButton *upgradeButton = new QToolButton(titleBar);
+    upgradeButton->setObjectName("upgradeCenterButton");
+    upgradeButton->setText("升级中心");
+    upgradeButton->setFixedSize(84, 36);
+    upgradeButton->setCursor(Qt::PointingHandCursor);
+    upgradeButton->setStyleSheet(
+        "QToolButton { color: white; background: rgba(255,255,255,38);"
+        "border: 1px solid rgba(255,255,255,90); border-radius: 8px; font-size: 14px; }"
+        "QToolButton:pressed { background: rgba(255,255,255,85); }");
+    connect(upgradeButton, &QToolButton::clicked, this, &InfoDetailPage::upgradeRequested);
+    titleLayout->addWidget(upgradeButton);
 
     QScrollArea *contentScrollArea = new QScrollArea(this);
     contentScrollArea->setObjectName("contentScrollArea");

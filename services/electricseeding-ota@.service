@@ -1,0 +1,11 @@
+[Unit]
+Description=Electric Seeding signed update worker
+
+[Service]
+Type=simple
+User=root
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+ExecStart=/usr/bin/python3 /usr/lib/electricseeding/ota-updater.py
+TimeoutStartSec=0
