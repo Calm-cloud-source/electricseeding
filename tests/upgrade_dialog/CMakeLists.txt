@@ -9,6 +9,8 @@ find_package(Qt5 REQUIRED COMPONENTS Widgets Network)
 add_executable(upgrade_dialog_test
     test_upgrade_dialog.cpp
     ../../src/upgradedialog.cpp
-    ../../src/upgradedialog.h)
+    ../../src/upgradedialog.h
+    ../../src/updatenotifier.cpp
+    ../../src/updatenotifier.h)
 target_compile_definitions(upgrade_dialog_test PRIVATE APP_VERSION="test")
 target_link_libraries(upgrade_dialog_test PRIVATE Qt5::Widgets Qt5::Network)

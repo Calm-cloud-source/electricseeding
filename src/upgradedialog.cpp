@@ -303,6 +303,28 @@ void UpgradeDialog::checkForUpdates()
     startReleaseLookup();
 }
 
+bool UpgradeDialog::startAutomaticCheck()
+{
+    if (m_busy || m_installedVersion.isEmpty()) return false;
+    // Manual addresses were scoped to a single opening of the upgrade center.
+    if (!m_urlEdit->text().trimmed().isEmpty()) m_urlEdit->clear();
+    if (m_addressButton->isChecked()) m_addressButton->setChecked(false);
+    m_automaticCheck = true;
+    checkForUpdates();
+    return true;
+}
+
+bool UpgradeDialog::hasAvailableUpdate(const QString &version) const
+{
+    return !m_availablePackageUrl.isEmpty() &&
+           (version.isEmpty() || version == m_availableVersion);
+}
+
+void UpgradeDialog::downloadAvailableUpdate()
+{
+    if (!m_busy) downloadPackage();
+}
+
 void UpgradeDialog::downloadPackage()
 {
     if (m_availablePackageUrl.isEmpty()) return;
@@ -346,6 +368,7 @@ void UpgradeDialog::clearAvailableUpdate()
     m_availablePackageUrl = QUrl();
     m_availableSignatureUrl = QUrl();
     m_availableAssetName.clear();
+    m_availableVersion.clear();
     m_downloadButton->setVisible(false);
     m_downloadButton->setEnabled(false);
 }
@@ -373,6 +396,10 @@ void UpgradeDialog::finishReleaseCheck(const QString &message, bool error)
     m_progress->setValue(0);
     setBusy(false);
     showStatus(message, error);
+    if (m_automaticCheck) {
+        m_automaticCheck = false;
+        emit automaticCheckFinished(m_availableVersion, error);
+    }
 }
 
 void UpgradeDialog::readReleaseMetadata()
@@ -458,22 +485,35 @@ void UpgradeDialog::finishReleaseLookup()
         finishReleaseCheck("无法识别最新发布的版本号，请检查发布标签和文件名。", true);
         return;
     }
-    QProcess comparison;
-    comparison.start("/usr/bin/dpkg", {"--compare-versions", latestVersion, "gt", m_installedVersion});
-    if (!comparison.waitForFinished(1500) || comparison.exitStatus() != QProcess::NormalExit ||
-        (comparison.exitCode() != 0 && comparison.exitCode() != 1)) {
-        finishReleaseCheck("无法比较版本，请检查系统的软件包管理器。", true);
-        return;
-    }
-    if (comparison.exitCode() == 0) {
-        m_availablePackageUrl = packageUrl;
-        m_availableSignatureUrl = signatureUrl;
-        m_availableAssetName = selectedName;
-        m_downloadButton->setVisible(true);
-        finishReleaseCheck(QString("发现新版本 %1，可点击“下载更新”。").arg(latestVersion));
-    } else {
-        finishReleaseCheck(QString("当前已是最新版本（%1）。").arg(m_installedVersion));
-    }
+    // Do not block the control UI while comparing Debian package versions.
+    QProcess *comparison = new QProcess(this);
+    connect(comparison, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, comparison, latestVersion, packageUrl, signatureUrl, selectedName]
+            (int exitCode, QProcess::ExitStatus exitStatus) {
+        comparison->deleteLater();
+        if (exitStatus != QProcess::NormalExit || (exitCode != 0 && exitCode != 1)) {
+            finishReleaseCheck("无法比较版本，请检查系统的软件包管理器。", true);
+        } else if (exitCode == 0) {
+            m_availablePackageUrl = packageUrl;
+            m_availableSignatureUrl = signatureUrl;
+            m_availableAssetName = selectedName;
+            m_availableVersion = latestVersion;
+            m_downloadButton->setVisible(true);
+            finishReleaseCheck(QString("发现新版本 %1，可点击“下载更新”。").arg(latestVersion));
+        } else {
+            finishReleaseCheck(QString("当前已是最新版本（%1）。").arg(m_installedVersion));
+        }
+    });
+    connect(comparison, &QProcess::errorOccurred, this, [this, comparison](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            comparison->deleteLater();
+            finishReleaseCheck("无法比较版本，请检查系统的软件包管理器。", true);
+        }
+    });
+    QTimer::singleShot(1500, comparison, [comparison] {
+        if (comparison->state() != QProcess::NotRunning) comparison->kill();
+    });
+    comparison->start("/usr/bin/dpkg", {"--compare-versions", latestVersion, "gt", m_installedVersion});
 }
 
 void UpgradeDialog::startDownload(const QUrl &url, const QString &path, bool signature)

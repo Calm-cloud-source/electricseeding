@@ -158,10 +158,10 @@ cp CMakeUserPresets.example.json CMakeUserPresets.json
 
 模板默认 SDK 位于 `~/Desktop/Quectel/cpdevice-cross`；如果实际位置不同，请修改 `CMakeUserPresets.json` 中的路径。本机预设不提交到 Git，不要用模板覆盖已有的本机配置。
 
-使用 `quectel-arm64-release` 用户预设交叉编译，新建构建目录时默认产物为 `build/device/electricseeding_1.0.4-18_arm64.deb`：
+使用 `quectel-arm64-release` 用户预设交叉编译，新建构建目录时默认产物为 `build/device/electricseeding_1.0.4-20_arm64.deb`：
 
 ~~~sh
-cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=18
+cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=20
 cmake --build --preset quectel-arm64-release
 cpack --config build/device/CPackConfig.cmake -B build/device -G DEB
 ~~~
@@ -171,7 +171,7 @@ cpack --config build/device/CPackConfig.cmake -B build/device -G DEB
 `master` 演示版包名为 `electricseedingd_1.0.0-1_arm64.deb`；两个包互斥并互相替换，共用程序入口和服务。演示版配置／日志分别位于 `/var/lib/electricseedingd/`、`/var/log/electricseedingd/`，与真机数据独立；切换时各自保留。换版本直接执行 `sudo apt install ./对应包名.deb`，无需手动卸载。换回真机须使用包含替换声明的新包，旧包不保证反向切换。
 
 ~~~sh
-sudo apt install ./electricseeding_1.0.4-18_arm64.deb
+sudo apt install ./electricseeding_1.0.4-20_arm64.deb
 ~~~
 
 安装时自动为 `linaro` 创建桌面快捷方式，也可在应用菜单搜索“电驱播种”；已有同名用户文件不会被覆盖。若桌面提示信任启动器，选择“允许启动”或“信任并启动”。安装不会自动启用 APP 自启动服务，但会启用升级服务、自动校时和 DNS 检查；升级或切换版本时先停止旧 APP 服务。安装脚本创建由linaro拥有的配置和日志目录，不写入INI；APP首次启动生成默认值，后续升级保留配置内容。旧INI不自动迁移；需要保留时，先停止服务，再复制到上述唯一配置路径、授予linaro写权限后启动。之前手动放在 `/etc/systemd/system/` 的同名服务会优先于包内服务，安装前需先迁移该旧服务文件。
@@ -217,6 +217,8 @@ python3 /usr/lib/electricseeding/dns-check.py --check
 
 首次使用升级功能时，先在平板上手动安装包含修复版升级服务的 `1.0.4-11` 或更新版本。`1.0.4-10` 和 `1.0.4-10.1` 的升级服务存在本地包安装错误，需先手动安装修复版。安装依赖 `python3`、`openssl` 和 systemd；安装脚本会启用升级服务的 socket。系统仍以 `linaro` 用户运行 APP，安装由独立服务执行。升级前必须确保设备安全停机、供电稳定。主控和分控升级入口仅作预留，不执行固件操作。
 
+从 `1.0.4-19` 起，APP 启动后约 8 秒开始在后台检查默认 GitHub 更新源。检查失败时约 2 分钟后重试，成功且没有新版本时约 30 分钟后再检查；网络恢复时也会尝试提前检查。没有新版本或网络检查失败时不会弹窗。发现新版本后显示非模态提示，用户选择“现在更新”才下载，选择“暂不更新”则不下载；每次启动 APP 最多显示一次此提示，关闭再打开 APP 后重新计数。从 `1.0.4-20` 起，提示窗显示在屏幕中间，可拖动空白处或文字区域，右上角关闭按钮与“暂不更新”的作用相同。下载完成后仍需用户在升级中心确认安全停机并点击“校验并安装”，不会自动安装。也可随时在升级中心手动检查。
+
 打开 APP 左侧“信息”页面，点击标题栏的“升级中心”：
 
 1. 联网后点击“检查更新”，程序比较当前安装版本与 GitHub 最新发布版本，显示有新版本或当前已是最新版本。检查只读取发布信息，不下载或安装；带版本号的安装包以文件名推断版本，旧固定文件名以发布标签（如 `v1.0.4-17`）推断版本，实际安装前仍会校验包内版本。检查更新使用默认 GitHub 更新源，填写自定义地址时需先清空地址。
@@ -229,13 +231,13 @@ python3 /usr/lib/electricseeding/dns-check.py --check
 发布新版本时，在构建电脑上提高 Debian 发行号（必须高于平板已安装的版本），重新编译、打包并签名。例如：
 
 ~~~sh
-cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=19
+cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=21
 cmake --build --preset quectel-arm64-release
 cpack --config build/device/CPackConfig.cmake -B build/device -G DEB
-sh scripts/sign-update.sh build/device/electricseeding_1.0.4-19_arm64.deb
+sh scripts/sign-update.sh build/device/electricseeding_1.0.4-21_arm64.deb
 ~~~
 
-将生成的 `electricseeding_1.0.4-19_arm64.deb` 和 `electricseeding_1.0.4-19_arm64.deb.sig` 一起上传到 GitHub 的新 Release，并发布为最新版本；仓库需允许平板匿名访问，平板也必须能访问 GitHub API。每个 Release 只上传一个带版本号的 ARM64 安装包，文件名和发布标签中的版本号必须与包内版本一致，签名文件名必须是完整安装包名加 `.sig`。新程序优先识别带版本号的文件，也兼容旧的固定文件名；旧版程序若要在线升级，发布中还需提供固定名称 `electricseeding_latest_arm64.deb` 及其 `.sig` 副本，或改用 U 盘安装。若使用其他下载服务，同一路径加 `.sig` 也必须能下载到签名。签名私钥默认在构建电脑的 `~/.local/share/electricseeding-ota/private.pem`，不在 Git 仓库和安装包中；请妥善离线备份并保护，丢失后现有设备无法直接接受新签名。可使用 `ELECTRICSEEDING_SIGNING_KEY` 指定私钥路径；公钥存放于 `packaging/ota-public-key.pem`。
+将生成的 `electricseeding_1.0.4-21_arm64.deb` 和 `electricseeding_1.0.4-21_arm64.deb.sig` 一起上传到 GitHub 的新 Release，并发布为最新版本；仓库需允许平板匿名访问，平板也必须能访问 GitHub API。每个 Release 只上传一个带版本号的 ARM64 安装包，文件名和发布标签中的版本号必须与包内版本一致，签名文件名必须是完整安装包名加 `.sig`。新程序优先识别带版本号的文件，也兼容旧的固定文件名；旧版程序若要在线升级，发布中还需提供固定名称 `electricseeding_latest_arm64.deb` 及其 `.sig` 副本，或改用 U 盘安装。若使用其他下载服务，同一路径加 `.sig` 也必须能下载到签名。签名私钥默认在构建电脑的 `~/.local/share/electricseeding-ota/private.pem`，不在 Git 仓库和安装包中；请妥善离线备份并保护，丢失后现有设备无法直接接受新签名。可使用 `ELECTRICSEEDING_SIGNING_KEY` 指定私钥路径；公钥存放于 `packaging/ota-public-key.pem`。
 
 本地升级验证可先手动安装 `1.0.4-11`，再使用签名的 `1.0.4-11.1` 测试包；两者功能相同，仅用于测试安装流程。修复版安装失败后可查看升级中心提示和 `sudo cat /var/lib/electricseeding-ota/install.log`，也可查看系统日志 `sudo journalctl -u 'electricseeding-ota@*'`。安装日志包含上次 APT 安装失败的输出，仅 root 可读取；必要时使用已验证的安装包手动修复。
 

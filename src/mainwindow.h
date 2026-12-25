@@ -30,6 +30,7 @@ class Sidebar;
 class SideDetailPanel;
 class TitleBar;
 class Profile;
+class UpdateNotifier;
 
 class MainWindow : public QMainWindow
 {
@@ -71,6 +72,7 @@ private:
     void handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data);
 
     Profile *m_profile;
+    UpdateNotifier *m_updateNotifier;
     QString m_configFilePath;
     TitleBar *m_titleBar;
     Sidebar *m_sidebar;

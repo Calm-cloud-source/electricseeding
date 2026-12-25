@@ -60,6 +60,8 @@ add_executable(electricseeding
     src/titlebar.h
     src/upgradedialog.cpp
     src/upgradedialog.h
+    src/updatenotifier.cpp
+    src/updatenotifier.h
 )
 
 target_compile_definitions(electricseeding PRIVATE APP_VERSION="${PROJECT_VERSION}")
@@ -168,7 +170,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "YISU electric seeding application")
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-    set(ELECTRICSEEDING_DEBIAN_RELEASE "18" CACHE STRING "Debian package release number")
+    set(ELECTRICSEEDING_DEBIAN_RELEASE "20" CACHE STRING "Debian package release number")
     set(CPACK_DEBIAN_PACKAGE_RELEASE "${ELECTRICSEEDING_DEBIAN_RELEASE}")
     set(CPACK_DEBIAN_PACKAGE_DEPENDS "python3 (>= 3.6), openssl")
     set(CPACK_DEBIAN_PACKAGE_SECTION utils)

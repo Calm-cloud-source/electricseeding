@@ -14,6 +14,7 @@
 #include "speeddetailpage.h"
 #include "titlebar.h"
 #include "upgradedialog.h"
+#include "updatenotifier.h"
 
 #include <QAbstractAnimation>
 #include <QApplication>
@@ -302,6 +303,7 @@ MainWindow::MainWindow(Profile *profile,
                         QWidget *parent, const char *canInterface)
     : QMainWindow(parent),
     m_profile(profile),
+    m_updateNotifier(nullptr),
     m_configFilePath(configFilePath),
     m_titleBar(nullptr),
     m_sidebar(nullptr),
@@ -350,16 +352,11 @@ MainWindow::MainWindow(Profile *profile,
 
     m_infoPage = new InfoDetailPage;
     m_detailPageIndexes[0] = m_sideDetailPanel->addPage(m_infoPage);
+    m_updateNotifier = new UpdateNotifier(this, [this] {
+        return m_controllerSeeding || m_controllerSpeedKmh > 0.05;
+    });
     connect(m_infoPage, &InfoDetailPage::upgradeRequested, this, [this] {
-        UpgradeDialog dialog([this] {
-            return m_controllerSeeding || m_controllerSpeedKmh > 0.05;
-        }, this);
-        connect(&dialog, &UpgradeDialog::installStarted, this, [this, &dialog] {
-            dialog.accept();
-            close(); // 保留既有关闭流程，先停止播种并释放 CAN。
-            QCoreApplication::quit();
-        });
-        dialog.exec();
+        m_updateNotifier->showUpgradeCenter();
     });
     m_seedFillPage = new SeedFillDetailPage;
     connect(m_content, &MainContentWidget::motorVisibilityChanged,

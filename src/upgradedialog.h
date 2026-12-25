@@ -16,6 +16,7 @@ class QLineEdit;
 class QNetworkReply;
 class QProgressBar;
 class QPushButton;
+class QProcess;
 
 class UpgradeDialog : public QDialog
 {
@@ -24,9 +25,13 @@ public:
     explicit UpgradeDialog(const std::function<bool()> &isMachineWorking, QWidget *parent = nullptr,
                            QNetworkAccessManager *networkManager = nullptr,
                            const QString &installedVersionOverride = QString());
+    bool startAutomaticCheck();
+    bool hasAvailableUpdate(const QString &version = QString()) const;
+    void downloadAvailableUpdate();
 
 signals:
     void installStarted();
+    void automaticCheckFinished(const QString &availableVersion, bool error);
 
 private:
     void chooseFile();
@@ -60,7 +65,9 @@ private:
     QByteArray m_releaseMetadata;
     QString m_assetName;
     QString m_availableAssetName;
+    QString m_availableVersion;
     QString m_installedVersion;
+    bool m_automaticCheck = false;
     bool m_downloadingSignature = false;
     qint64 m_downloadedBytes = 0;
     QString m_downloadError;

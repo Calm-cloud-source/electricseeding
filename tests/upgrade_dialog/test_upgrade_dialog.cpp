@@ -1,4 +1,5 @@
 #include "../../src/upgradedialog.h"
+#include "../../src/updatenotifier.h"
 
 #include <QApplication>
 #include <QElapsedTimer>
@@ -9,12 +10,15 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMouseEvent>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPixmap>
 #include <QPushButton>
+#include <QScreen>
 #include <QThread>
 #include <QTimer>
+#include <QWindow>
 #include <cstring>
 #include <iostream>
 
@@ -285,11 +289,211 @@ bool runCheckedAssetCase(const QString &versioned)
     if (!ok) std::cerr << "download did not use the checked release" << std::endl;
     return ok;
 }
+
+bool runAutomaticLaterCase(const QString &versioned)
+{
+    QWidget window;
+    window.resize(1280, 800);
+    QPushButton control("control", &window);
+    int controlClicks = 0;
+    QObject::connect(&control, &QPushButton::clicked, [&] { ++controlClicks; });
+    window.show();
+    FakeNetwork network;
+    UpdateNotifier notifier(&window, [] { return false; }, &network, "1.0.4-14", false);
+    int prompts = 0;
+    QObject::connect(&notifier, &UpdateNotifier::promptShown, [&](const QString &version) {
+        if (version == "1.0.4-15") ++prompts;
+    });
+
+    // Offline errors are silent and can be retried after connectivity returns.
+    notifier.checkNow();
+    UpgradeDialog *dialog = window.findChild<UpgradeDialog *>();
+    QPushButton *check = dialog ? dialog->findChild<QPushButton *>("checkUpdateButton") : nullptr;
+    if (!check || !waitForCompletion(check) || prompts != 0 || network.requests.size() != 1) return false;
+    addAssets(network, {versioned, versioned + ".sig"});
+    notifier.checkNow();
+    if (!waitForCompletion(check)) return false;
+    QDialog *prompt = window.findChild<QDialog *>("automaticUpdatePrompt");
+    QPushButton *later = prompt ? prompt->findChild<QPushButton *>("updatePromptLaterButton") : nullptr;
+    bool ok = prompt && prompt->isVisible() && prompt->windowModality() == Qt::NonModal && later &&
+              prompts == 1 && network.requests.size() == 2;
+    if (!ok) return false;
+    control.click();
+    ok = controlClicks == 1 && ok;
+    later->click();
+    QCoreApplication::processEvents();
+    notifier.checkNow();
+    QCoreApplication::processEvents();
+    ok = prompts == 1 && network.requests.size() == 2 && ok;
+    if (!ok) std::cerr << "automatic later/retry/once case failed" << std::endl;
+    return ok;
+}
+
+bool runAutomaticAcceptCase(const QString &versioned)
+{
+    QWidget window;
+    window.resize(1280, 800);
+    window.show();
+    FakeNetwork network;
+    addAssets(network, {versioned, versioned + ".sig"});
+    UpdateNotifier notifier(&window, [] { return false; }, &network, "1.0.4-14", false);
+    int prompts = 0;
+    QObject::connect(&notifier, &UpdateNotifier::promptShown, [&](const QString &) { ++prompts; });
+    notifier.checkNow();
+    UpgradeDialog *dialog = window.findChild<UpgradeDialog *>();
+    QPushButton *check = dialog ? dialog->findChild<QPushButton *>("checkUpdateButton") : nullptr;
+    if (!check || !waitForCompletion(check)) return false;
+    QDialog *prompt = window.findChild<QDialog *>("automaticUpdatePrompt");
+    QPushButton *accept = prompt ? prompt->findChild<QPushButton *>("updatePromptAcceptButton") : nullptr;
+    QPushButton *install = dialog->findChild<QPushButton *>("installButton");
+    QLabel *status = dialog->findChild<QLabel *>("updateStatusLabel");
+    if (!accept || !install || !status || prompts != 1 || network.requests.size() != 1) return false;
+    bool downloaded = false;
+    bool installationStarted = false;
+    QObject::connect(dialog, &UpgradeDialog::installStarted, [&] { installationStarted = true; });
+    QElapsedTimer timeout;
+    timeout.start();
+    QTimer closeWhenReady;
+    QObject::connect(&closeWhenReady, &QTimer::timeout, [&] {
+        if (status->text().contains("下载完成") && install->isEnabled()) {
+            downloaded = true;
+            dialog->close();
+        } else if (timeout.elapsed() > 5000) {
+            dialog->close();
+        }
+    });
+    closeWhenReady.start(10);
+    accept->click();
+    closeWhenReady.stop();
+    notifier.checkNow();
+    QStringList requests;
+    for (const QNetworkRequest &request : network.requests) requests.append(request.url().toString());
+    const bool ok = downloaded && !installationStarted && prompts == 1 &&
+                    requests == QStringList({apiUrl, baseUrl + versioned, baseUrl + versioned + ".sig"});
+    if (!ok) std::cerr << "automatic accept/download/once case failed: "
+                       << status->text().toStdString() << std::endl;
+    return ok;
+}
+
+bool runAutomaticPromptWindowCase(const QString &versioned)
+{
+    QWidget window;
+    window.resize(1280, 800);
+    window.show();
+    FakeNetwork network;
+    addAssets(network, {versioned, versioned + ".sig"});
+    UpdateNotifier notifier(&window, [] { return false; }, &network, "1.0.4-14", false);
+    int prompts = 0;
+    QObject::connect(&notifier, &UpdateNotifier::promptShown, [&](const QString &) { ++prompts; });
+    notifier.checkNow();
+    UpgradeDialog *dialog = window.findChild<UpgradeDialog *>();
+    QPushButton *check = dialog ? dialog->findChild<QPushButton *>("checkUpdateButton") : nullptr;
+    if (!check || !waitForCompletion(check)) return false;
+    QPointer<QDialog> prompt = window.findChild<QDialog *>("automaticUpdatePrompt");
+    QPushButton *close = prompt ? prompt->findChild<QPushButton *>("updatePromptCloseButton") : nullptr;
+    QScreen *screen = window.windowHandle() ? window.windowHandle()->screen() : nullptr;
+    if (!prompt || !close || !screen || !close->isVisible()) return false;
+    bool ok = prompt->geometry().center() == screen->geometry().center();
+
+    const QPoint startPos = prompt->pos();
+    const QPoint local(15, 15);
+    const QPoint global = prompt->mapToGlobal(local);
+    const QPoint delta(60, 45);
+    QMouseEvent press(QEvent::MouseButtonPress, local, global,
+                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(prompt, &press);
+    QMouseEvent move(QEvent::MouseMove, local + delta, global + delta,
+                     Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(prompt, &move);
+    QMouseEvent release(QEvent::MouseButtonRelease, local, global + delta,
+                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(prompt, &release);
+    ok = prompt->pos() == startPos + delta && ok;
+
+    close->click();
+    QCoreApplication::processEvents();
+    notifier.checkNow();
+    QCoreApplication::processEvents();
+    ok = (!prompt || !prompt->isVisible()) && prompts == 1 && network.requests.size() == 1 && ok;
+    if (!ok) std::cerr << "automatic prompt center/drag/close case failed" << std::endl;
+    return ok;
+}
+
+bool runAutomaticNoUpdateCase(const QString &versioned)
+{
+    QWidget window;
+    window.resize(1280, 800);
+    window.show();
+    FakeNetwork network;
+    addAssets(network, {versioned, versioned + ".sig"});
+    UpdateNotifier notifier(&window, [] { return false; }, &network, "1.0.4-15", false);
+    int prompts = 0;
+    QObject::connect(&notifier, &UpdateNotifier::promptShown, [&](const QString &) { ++prompts; });
+    notifier.checkNow();
+    UpgradeDialog *dialog = window.findChild<UpgradeDialog *>();
+    QPushButton *check = dialog ? dialog->findChild<QPushButton *>("checkUpdateButton") : nullptr;
+    const bool ok = check && waitForCompletion(check) && prompts == 0 && network.requests.size() == 1 &&
+                    !window.findChild<QDialog *>("automaticUpdatePrompt");
+    if (!ok) std::cerr << "automatic current-version case failed" << std::endl;
+    return ok;
+}
+
+bool runAutomaticStartupAndLaterReleaseCase(const QString &versioned)
+{
+    QWidget window;
+    window.resize(1280, 800);
+    window.show();
+    FakeNetwork network;
+    const QString current = "electricseeding_1.0.4-14_arm64.deb";
+    addAssets(network, {current, current + ".sig"});
+    UpdateNotifier notifier(&window, [] { return false; }, &network, "1.0.4-14", true);
+    int prompts = 0;
+    QObject::connect(&notifier, &UpdateNotifier::promptShown, [&](const QString &) { ++prompts; });
+    QElapsedTimer timeout;
+    timeout.start();
+    while (network.requests.isEmpty() && timeout.elapsed() < 12000) {
+        QCoreApplication::processEvents();
+        QThread::msleep(10);
+    }
+    UpgradeDialog *dialog = window.findChild<UpgradeDialog *>();
+    QPushButton *check = dialog ? dialog->findChild<QPushButton *>("checkUpdateButton") : nullptr;
+    if (!check || !waitForCompletion(check) || prompts != 0 || network.requests.size() != 1) {
+        std::cerr << "automatic startup case failed" << std::endl;
+        return false;
+    }
+    // A newer release published while the APP remains open can still be detected.
+    addAssets(network, {versioned, versioned + ".sig"});
+    notifier.checkNow();
+    const bool ok = waitForCompletion(check) && prompts == 1 && network.requests.size() == 2;
+    if (!ok) std::cerr << "later release case failed" << std::endl;
+    return ok;
+}
 }
 
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    if (app.arguments().contains("--preview-auto")) {
+        QFontDatabase::addApplicationFont("resources/fonts/MiSans-Regular.ttf");
+        QFontDatabase::addApplicationFont("resources/fonts/MiSans-Demibold.ttf");
+        QWidget window;
+        window.resize(1280, 800);
+        window.show();
+        FakeNetwork network;
+        const QString asset = "electricseeding_1.0.4-20_arm64.deb";
+        addAssets(network, {asset, asset + ".sig"});
+        UpdateNotifier notifier(&window, [] { return false; }, &network, "1.0.4-19", false);
+        notifier.checkNow();
+        UpgradeDialog *dialog = window.findChild<UpgradeDialog *>();
+        QPushButton *check = dialog ? dialog->findChild<QPushButton *>("checkUpdateButton") : nullptr;
+        if (!check || !waitForCompletion(check)) return 1;
+        QDialog *prompt = window.findChild<QDialog *>("automaticUpdatePrompt");
+        QPushButton *later = prompt ? prompt->findChild<QPushButton *>("updatePromptLaterButton") : nullptr;
+        QPushButton *accept = prompt ? prompt->findChild<QPushButton *>("updatePromptAcceptButton") : nullptr;
+        if (!prompt || !later || !accept || later->geometry().intersects(accept->geometry()) ||
+            !prompt->rect().contains(later->geometry()) || !prompt->rect().contains(accept->geometry())) return 1;
+        return prompt->grab().save("/tmp/electricseeding-1.0.4-19-update-prompt.png") ? 0 : 1;
+    }
     if (app.arguments().contains("--preview")) {
         QFontDatabase::addApplicationFont("resources/fonts/MiSans-Regular.ttf");
         QFontDatabase::addApplicationFont("resources/fonts/MiSans-Demibold.ttf");
@@ -420,6 +624,20 @@ int main(int argc, char **argv)
     }
     {
         FakeNetwork network;
+        const QString twentyOne = "electricseeding_1.0.4-21_arm64.deb";
+        addAssets(network, {twentyOne, twentyOne + ".sig"});
+        ok &= runCheckCase("test update 20 to 21", network, "1.0.4-20",
+                           "发现新版本 1.0.4-21", {apiUrl});
+    }
+    {
+        FakeNetwork network;
+        const QString twentyOne = "electricseeding_1.0.4-21_arm64.deb";
+        addAssets(network, {twentyOne, twentyOne + ".sig"});
+        ok &= runCheckCase("test update already at 21", network, "1.0.4-21",
+                           "当前已是最新版本（1.0.4-21）", {apiUrl});
+    }
+    {
+        FakeNetwork network;
         addAssets(network, {versioned, versioned + ".sig"});
         ok &= runCheckCase("Debian prerelease", network, "1.0.4-15~rc1", "发现新版本 1.0.4-15", {apiUrl});
     }
@@ -450,6 +668,11 @@ int main(int argc, char **argv)
     ok &= runPreserveSelectionCase(versioned);
     ok &= runRepeatedCheckCase(versioned);
     ok &= runCheckedAssetCase(versioned);
+    ok &= runAutomaticNoUpdateCase(versioned);
+    ok &= runAutomaticLaterCase(versioned);
+    ok &= runAutomaticAcceptCase(versioned);
+    ok &= runAutomaticPromptWindowCase(versioned);
+    ok &= runAutomaticStartupAndLaterReleaseCase(versioned);
     if (ok) std::cout << "All upgrade discovery tests passed." << std::endl;
     return ok ? 0 : 1;
 }
