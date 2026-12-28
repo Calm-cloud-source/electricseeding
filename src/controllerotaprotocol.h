@@ -1,0 +1,45 @@
+#ifndef CONTROLLEROTAPROTOCOL_H
+#define CONTROLLEROTAPROTOCOL_H
+
+#include <QByteArray>
+#include <QString>
+#include <QVector>
+#include <QtGlobal>
+
+// Pure framing/response state machine. The transport is responsible for timeouts,
+// serialization and responding to a failed send. It never accesses CAN itself.
+class ControllerOtaProtocol
+{
+public:
+    enum Target { MainController, SubControllers };
+    enum State { Idle, AwaitTrigger, AwaitVersion, AwaitDigest, AwaitHeader,
+                 AwaitProgress, AwaitEnd, Transferred, Failed };
+    struct Frame { quint32 id; QByteArray data; };
+
+    bool start(Target target, const QByteArray &image, const QByteArray &version,
+               QVector<Frame> *out, QString *error);
+    bool accept(quint32 id, const QByteArray &data, QVector<Frame> *out, QString *error);
+    bool retry(QVector<Frame> *out, QString *error);
+    State state() const { return m_state; }
+    int bytesAcknowledged() const { return m_offset; }
+    int totalBytes() const { return m_image.size(); }
+
+private:
+    QVector<Frame> makeVersionFrames() const;
+    Frame makeTrigger() const;
+    QVector<Frame> makeDigestFrames() const;
+    Frame makeHeader() const;
+    QVector<Frame> makeDataFrames() const;
+    bool fail(const QString &message, QString *error);
+    State m_state = Idle;
+    Target m_target = MainController;
+    QByteArray m_image;
+    QByteArray m_version;
+    QByteArray m_digest;
+    int m_offset = 0;
+    int m_batch = 1;
+    int m_batchBytes = 0;
+    quint8 m_batchSequence = 1;
+};
+
+#endif

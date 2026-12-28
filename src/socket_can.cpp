@@ -10,6 +10,7 @@
 
 #include <cerrno>
 #include <cstring>
+#include <utility>
 #include <vector>
 #include <spdlog/spdlog.h>
 
@@ -133,12 +134,30 @@ int socket_can::post_cmd(uint32_t id, uint8_t cmd, const uint8_t payload6[6]) {
     return r.seq;
 }
 
-bool socket_can::send(uint32_t id, const uint8_t data[8]) {
+bool socket_can::post_raw(uint32_t id, const uint8_t *data, uint8_t dlc,
+                          std::function<void(bool)> completion) {
+    if (id > CAN_SFF_MASK || !data || dlc == 0 || dlc > 8) return false;
+    command r{};
+    r.id = id;
+    r.raw = true;
+    r.dlc = dlc;
+    std::memcpy(r.data.data(), data, dlc);
+    r.completion = std::move(completion);
+    {
+        std::lock_guard<std::mutex> lock(command_mtx_);
+        if (closing_ || !tx_running_) return false;
+        command_queue_.push(std::move(r));
+    }
+    command_cv_.notify_one();
+    return true;
+}
+
+bool socket_can::send(uint32_t id, const uint8_t data[8], uint8_t dlc) {
     struct can_frame frame{};
     // 不加CAN_EFF_FLAG，发送标准帧；CAN-ID属于帧头，不占8字节业务数据。
     frame.can_id = id;
-    frame.can_dlc = 8;
-    std::memcpy(frame.data, data, 8);
+    frame.can_dlc = dlc;
+    std::memcpy(frame.data, data, dlc);
     if (write(fd, &frame, sizeof(frame)) == sizeof(frame)) return true;
     spdlog::error("SocketCAN write failed: {}", std::strerror(errno));
     return false;
@@ -234,6 +253,15 @@ void socket_can::tx() {
             command_queue_.pop();
         }
 
+        // Raw OTA frames retain their payload and DLC and do not use the
+        // application's seq/CMD acknowledgement mechanism.
+        if (r.raw) {
+            const bool sent = send(r.id, r.data.data(), r.dlc);
+            if (!sent) spdlog::error("CAN raw frame send failed: id=0x{:03X}", r.id);
+            if (r.completion) r.completion(sent);
+            continue;
+        }
+
         // 出队后释放队列锁，发完立即处理下一条，不等待主控。
         uint8_t data[8] = {r.seq, r.cmd, 0, 0, 0, 0, 0, 0};
         std::memcpy(data + 2, r.payload, 6);
@@ -241,7 +269,7 @@ void socket_can::tx() {
         {
             // 发送及更新应答记录期间持锁，避免快速应答或超时检查抢先处理。
             std::lock_guard<std::mutex> lock(ack_mutex_);
-            sent = send(r.id, data);
+            sent = send(r.id, data, 8);
             if (sent && (r.id == 0x183 || r.id == 0x184))
                 pending_acks_.at(r.seq).deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
             else

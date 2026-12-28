@@ -6,7 +6,6 @@
 #include <QCheckBox>
 #include <QPropertyAnimation>
 #include <QScrollArea>
-#include <QScroller>
 
 namespace {
 
@@ -89,8 +88,6 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
         "}"
     );
 
-    QScroller::grabGesture(contentScrollArea->viewport(), QScroller::LeftMouseButtonGesture);
-
     containerLayout->addWidget(titleBar);
     containerLayout->addWidget(contentScrollArea);
 
@@ -105,7 +102,7 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
     );
     QVBoxLayout *contentLayout = new QVBoxLayout(contentArea);
     contentLayout->setContentsMargins(12, 12, 12, 12);
-    contentLayout->setSpacing(8);
+    contentLayout->setSpacing(12);
 
     const QString names[] = {"地轮", "雷达", "RTK"};
     const QString objectNames[] = {"wheelSpeedSource", "radarSpeedSource", "rtkSpeedSource"};
@@ -113,7 +110,7 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
     for (int i = 0; i < 3; ++i) {
         QCheckBox *source = new SpeedSourceCheckBox(contentArea);
         source->setObjectName(objectNames[i]);
-        source->setFixedSize(236, 76);
+        source->setFixedSize(236, 108);
         source->setChecked(i == 2);
         source->setAccessibleDescription(descriptions[i]);
         source->setAccessibleName(names[i] + "测速源");
@@ -141,16 +138,16 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
         name->setAttribute(Qt::WA_TransparentForMouseEvents);
         QLabel *toggle = new QLabel(source);
         toggle->setObjectName("speedSourceSwitch");
-        toggle->setFixedSize(44, 26);
+        toggle->setFixedSize(64, 38);
         toggle->setAttribute(Qt::WA_TransparentForMouseEvents);
 
         QLabel *thumb = new QLabel(toggle);
         thumb->setObjectName("speedSourceSwitchThumb");
-        thumb->setFixedSize(20, 20);
+        thumb->setFixedSize(30, 30);
         thumb->setStyleSheet(
-            "#speedSourceSwitchThumb { background: #FFFFFF; border: none; border-radius: 10px; }"
+            "#speedSourceSwitchThumb { background: #FFFFFF; border: none; border-radius: 15px; }"
         );
-        thumb->move(source->isChecked() ? 21 : 3, 3);
+        thumb->move(source->isChecked() ? 30 : 4, 4);
         QPropertyAnimation *slide = new QPropertyAnimation(thumb, "pos", source);
         slide->setDuration(150);
         slide->setEasingCurve(QEasingCurve::OutCubic);
@@ -161,7 +158,7 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
                 "font-family: MiSans; font-size: 20px; font-weight: 450;"
             ).arg(checked ? "#2479B5" : "#111111"));
             toggle->setStyleSheet(QString(
-                "#speedSourceSwitch { background: %1; border: none; border-radius: 13px; }"
+                "#speedSourceSwitch { background: %1; border: none; border-radius: 19px; }"
             ).arg(checked ? "#2E89C9" : "#CBD3D9"));
         };
         connect(source, &QCheckBox::toggled, source,
@@ -169,7 +166,7 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
             updateAppearance(checked);
             slide->stop();
             slide->setStartValue(thumb->pos());
-            slide->setEndValue(QPoint(checked ? 21 : 3, 3));
+            slide->setEndValue(QPoint(checked ? 30 : 4, 4));
             slide->start();
         });
         updateAppearance(source->isChecked());
@@ -181,6 +178,13 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
             emit sourcesChangeRequested(sourceMask() ^ (1u << i));
         });
     }
+    m_pendingLabel = new QLabel("正在等待主控应答…", contentArea);
+    m_pendingLabel->setObjectName("speedSourcePendingLabel");
+    m_pendingLabel->setStyleSheet("color: #52778F; font-family: MiSans; font-size: 14px;");
+    m_pendingLabel->setAlignment(Qt::AlignCenter);
+    m_pendingLabel->setWordWrap(true);
+    m_pendingLabel->hide();
+    contentLayout->addWidget(m_pendingLabel);
     contentLayout->addStretch();
 
     contentScrollArea->setWidget(contentArea);
@@ -202,4 +206,9 @@ void SpeedDetailPage::setSourceMask(quint8 mask)
 {
     for (int i = 0; i < m_sources.size(); ++i)
         m_sources[i]->setChecked((mask & (1u << i)) != 0);
+}
+
+void SpeedDetailPage::setRequestPending(bool pending)
+{
+    m_pendingLabel->setVisible(pending);
 }

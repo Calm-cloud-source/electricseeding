@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 
 #include "profile.h"
+#include "controllerotasession.h"
 #include "democontrolpanel.h"
 #include "faultdetailpage.h"
 #include "infodetailpage.h"
@@ -21,6 +22,7 @@
 #include <QColor>
 #include <QCloseEvent>
 #include <QDialog>
+#include <QDir>
 #include <QEasingCurve>
 #include <QGraphicsOpacityEffect>
 #include <QGraphicsDropShadowEffect>
@@ -352,9 +354,22 @@ MainWindow::MainWindow(Profile *profile,
 
     m_infoPage = new InfoDetailPage;
     m_detailPageIndexes[0] = m_sideDetailPanel->addPage(m_infoPage);
+    m_controllerOtaSession = new ControllerOtaSession(
+        [this](quint32 id, const QByteArray &data, ControllerOtaSession::Completion completion) {
+            return m_can.post_raw(id, reinterpret_cast<const uint8_t *>(data.constData()),
+                                  static_cast<uint8_t>(data.size()), completion);
+        }, this,
+#ifdef Q_OS_LINUX
+        QStringLiteral("/var/lib/electricseeding/controller-sub-distribution.pending")
+#else
+        QDir(QCoreApplication::applicationDirPath()).filePath("controller-sub-distribution.pending")
+#endif
+        );
     m_updateNotifier = new UpdateNotifier(this, [this] {
         return m_controllerSeeding || m_controllerSpeedKmh > 0.05;
     });
+    m_updateNotifier->setControllerUpgradeContext(m_controllerOtaSession,
+                                                  [this] { return controllerUpgradeReadiness(); });
     connect(m_infoPage, &InfoDetailPage::upgradeRequested, this, [this] {
         m_updateNotifier->showUpgradeCenter();
     });
@@ -386,6 +401,7 @@ MainWindow::MainWindow(Profile *profile,
         }
         m_speedSourceSequence = sequence;
         m_pendingSpeedSources = mask;
+        m_speedPage->setRequestPending(true);
     });
     m_faultPage = new FaultDetailPage;
     connect(m_faultPage, &FaultDetailPage::machineFaultResetRequested, this, [this] {
@@ -520,6 +536,8 @@ MainWindow::MainWindow(Profile *profile,
             updateWorkStatistics();
             m_controllerSeeding = false;
             m_controllerSpeedKmh = -1.0;
+            m_controllerMachineState = -1;
+            m_lastControllerHeartbeat.invalidate();
             m_content->setControllerMotion(0.0, false);
             m_content->invalidateMotorReports();
             m_infoPage->setSpeedValue("--");
@@ -552,6 +570,7 @@ MainWindow::MainWindow(Profile *profile,
             }
             if (cmd == 0x26 && m_speedSourceSequence == sequence) {
                 m_speedSourceSequence = -1;
+                m_speedPage->setRequestPending(false);
                 if (sendFailed) {
                     showSaveResult(this, "测速源", "指令发送失败，请重新选择");
                     return;
@@ -569,7 +588,8 @@ MainWindow::MainWindow(Profile *profile,
             showSaveResult(this, "保存失败", sendFailed ? "指令发送失败，请重新保存" : "主控应答超时，请重新保存");
         }, Qt::QueuedConnection);
     });
-    if (m_can.open(canInterface)) {
+    m_canAvailable = m_can.open(canInterface);
+    if (m_canAvailable) {
         queryControllerInfo();
         // 先查询第1行一次，仅用于日志核对；Data2为行号1~18。
         const uint8_t motorPayload[6] = {1, 0, 0, 0, 0, 0};
@@ -600,6 +620,11 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (m_controllerOtaSession && m_controllerOtaSession->active()) {
+        event->ignore();
+        showSaveResult(this, "控制器升级", "固件传输进行中，请等待结果后再关闭 APP。");
+        return;
+    }
     m_speedSourceSequence = -1;
     m_parameterSaveSequence = -1;
     m_parameterQuerySequence = -1;
@@ -611,6 +636,17 @@ void MainWindow::closeEvent(QCloseEvent *event)
     m_can.post_cmd(0x081, 0x11, payload);
     m_can.close();
     QMainWindow::closeEvent(event);
+}
+
+QString MainWindow::controllerUpgradeReadiness() const
+{
+    if (!m_canAvailable) return "CAN 通道未打开，无法升级。";
+    if (!m_lastControllerHeartbeat.isValid() || m_lastControllerHeartbeat.elapsed() > 1000)
+        return "未收到主控实时状态，请检查 CAN 连接。";
+    if (m_controllerMachineState != 0) return "主控需要处于待机状态才能升级。";
+    if (m_controllerSpeedKmh < 0) return "车速未上报，无法确认车辆停稳。";
+    if (m_controllerSpeedKmh != 0.0) return "车辆未停稳，请停车后再升级。";
+    return QString();
 }
 
 void MainWindow::restoreHomePage()
@@ -1033,6 +1069,10 @@ void MainWindow::queryControllerInfo()
 
 void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
 {
+    if (id == 0x7F0 && m_controllerOtaSession) {
+        m_controllerOtaSession->receive(id, QByteArray(reinterpret_cast<const char *>(data.data()), 8));
+        return;
+    }
     if (id == 0x142 && data[1] == 0x04) {
         if (m_permissionSequence != data[0]) return;
         m_permissionSequence = -1;
@@ -1079,6 +1119,7 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
     if (id == 0x142 && data[1] == 0x26) {
         if (m_speedSourceSequence == data[0]) {
             m_speedSourceSequence = -1;
+            m_speedPage->setRequestPending(false);
             handleSpeedSourceResult(data[2]);
         }
         return;
@@ -1123,6 +1164,8 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
         }
         updateWorkStatistics(); // 先结算旧状态，再应用本帧的车速和播种状态。
         const quint8 machineState = data[1];
+        m_controllerMachineState = machineState;
+        m_lastControllerHeartbeat.restart();
         m_controllerSeeding = machineState == 1;
         m_infoPage->setMachineState(machineState);
         m_seedFillPage->setMachineState(machineState);
@@ -1139,6 +1182,10 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
         const bool speedValid =
             speedRaw >= 0 && speedRaw <= 2000 && effectiveSources != 0;
         m_controllerSpeedKmh = speedValid ? speedRaw / 100.0 : -1.0;
+        if (m_controllerOtaSession && m_controllerOtaSession->active() &&
+            (machineState == 1 || machineState == 3 || (speedValid && m_controllerSpeedKmh > 0))) {
+            m_controllerOtaSession->stop("检测到车辆运动或作业，固件传输已中止，请停机后检查设备状态。");
+        }
         m_content->setControllerMotion(speedValid ? m_controllerSpeedKmh : 0.0, machineState == 1);
         updateSettingsAccess();
 
@@ -1289,7 +1336,7 @@ void MainWindow::handleSpeedSourceResult(int result)
         return;
     }
     showSaveResult(this, "测速源", result == -1
-        ? QString("重新选择")
+        ? QString("主控应答超时，请重新选择")
         : QString("结果码：0x%1").arg(result, 2, 16, QLatin1Char('0')));
 }
 

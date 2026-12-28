@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import types
 import unittest
 from unittest import mock
@@ -127,7 +128,7 @@ class OtaUpdateTests(unittest.TestCase):
             server.close()
 
     def run_worker(self, package, signature, exit_ok=True, other_processes=None, install_ok=True,
-                   install_stdout=b""):
+                   install_stdout=b"", restart_ok=True):
         data_dir = self.path / "data"
         request = json.dumps({"action": "install", "package": str(package),
                               "signature": str(signature)}) + "\n"
@@ -158,7 +159,7 @@ class OtaUpdateTests(unittest.TestCase):
             with open(data_dir / "update.lock", "r") as launch_lock:
                 fcntl.flock(launch_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 fcntl.flock(launch_lock, fcntl.LOCK_UN)
-            return True
+            return restart_ok
 
         with mock.patch.object(updater, "DATA_DIR", str(data_dir)), \
              mock.patch.object(updater, "PUBLIC_KEY", str(self.public)), \
@@ -167,7 +168,11 @@ class OtaUpdateTests(unittest.TestCase):
              mock.patch.object(updater, "was_service_active", return_value=False), \
              mock.patch.object(updater, "wait_for_exit", return_value=exit_ok), \
              mock.patch.object(updater, "app_processes", return_value=other_processes or []), \
+             mock.patch.object(updater, "app_is_ready", return_value=False), \
+             mock.patch.object(updater, "wait_for_app_ready", return_value=restart_ok), \
+             mock.patch.object(updater, "show_update_waiter", return_value=True), \
              mock.patch.object(updater, "restart_application", side_effect=restart_after_unlock), \
+             mock.patch.object(updater.time, "sleep"), \
              mock.patch.object(updater, "run_command", side_effect=fake_run), \
              mock.patch.object(updater, "output_of", side_effect=fake_output), \
              mock.patch("sys.stdin", stdin), mock.patch("sys.stdout", stdout):
@@ -184,6 +189,7 @@ class OtaUpdateTests(unittest.TestCase):
         self.assertTrue(response["ok"])
         self.assertEqual(status["state"], "installed")
         self.assertEqual(status["version"], "1.0.4-11")
+        self.assertEqual(status["startup"], "ready")
         self.assertEqual(len(calls), 1)
         self.assertIn("--no-remove", calls[0])
         self.assertIn("--only-upgrade", calls[0])
@@ -222,6 +228,85 @@ class OtaUpdateTests(unittest.TestCase):
         self.assertIn(b"simulated failure", log.read_bytes())
         self.assertIn(b"x" * 5000, log.read_bytes())
         self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+
+    def test_transient_launch_is_allowed_to_exit_before_install(self):
+        with mock.patch.object(updater, "app_processes", side_effect=[[123], [123], []]), \
+             mock.patch.object(updater.time, "sleep"):
+            self.assertTrue(updater.wait_for_no_app_processes())
+        with mock.patch.object(updater, "app_processes", return_value=[123]), \
+             mock.patch.object(updater.time, "monotonic", side_effect=[0, 16]):
+            self.assertFalse(updater.wait_for_no_app_processes())
+
+    def test_waiter_uses_independent_transient_desktop_unit(self):
+        uid = 1000
+        request = {"display": ":0.0", "runtime_dir": "/run/user/{}".format(uid)}
+        with mock.patch.object(updater.pwd, "getpwnam", return_value=types.SimpleNamespace(pw_uid=uid, pw_dir=str(self.path))), \
+             mock.patch.object(updater, "run_command", return_value=subprocess.CompletedProcess([], 0)) as run:
+            self.assertTrue(updater.show_update_waiter(request))
+        args = run.call_args[0][0]
+        self.assertEqual(args[0], "/usr/bin/systemd-run")
+        self.assertTrue(any(arg.startswith("--unit=electricseeding-ota-wait-") for arg in args))
+        self.assertEqual(args[-1], "/usr/lib/electricseeding/electricseeding-launch")
+
+    def test_restart_retries_when_launch_does_not_make_app_ready(self):
+        with mock.patch.object(updater, "app_is_ready", return_value=False), \
+             mock.patch.object(updater, "app_processes", return_value=[]), \
+             mock.patch.object(updater, "restart_application", return_value=True) as restart, \
+             mock.patch.object(updater, "wait_for_app_ready", side_effect=[False, True]), \
+             mock.patch.object(updater.time, "sleep"):
+            self.assertTrue(updater.ensure_application_running(True, {}))
+            self.assertEqual(restart.call_args_list, [mock.call(True, {}), mock.call(False, {})])
+
+    def test_slow_running_app_is_not_started_again(self):
+        with mock.patch.object(updater, "app_is_ready", return_value=False), \
+             mock.patch.object(updater, "app_processes", return_value=[123]), \
+             mock.patch.object(updater, "restart_application") as restart, \
+             mock.patch.object(updater, "wait_for_app_ready", return_value=True):
+            self.assertTrue(updater.ensure_application_running(False, {}))
+            restart.assert_not_called()
+        with mock.patch.object(updater, "app_is_ready", return_value=False), \
+             mock.patch.object(updater, "app_processes", return_value=[123]), \
+             mock.patch.object(updater, "restart_application") as restart, \
+             mock.patch.object(updater, "wait_for_app_ready", return_value=False):
+            self.assertFalse(updater.ensure_application_running(False, {}))
+            restart.assert_not_called()
+
+    def test_service_failure_falls_back_to_desktop_launch(self):
+        failure = subprocess.CompletedProcess([], 1, stdout=b"", stderr=b"service failed")
+        with mock.patch.object(updater, "run_command", return_value=failure), \
+             mock.patch.object(updater, "start_desktop_process", return_value=True) as desktop:
+            self.assertTrue(updater.restart_application(True, {"display": ":0"}))
+            desktop.assert_called_once_with({"display": ":0"}, "relaunch")
+
+    def test_successful_install_is_not_reported_as_failed_if_restart_fails(self):
+        package, signature = self.package()
+        result, response, status, calls = self.run_worker(package, signature, restart_ok=False)
+        self.assertEqual(result, 0)
+        self.assertTrue(response["ok"])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(status["state"], "installed")
+        self.assertEqual(status["startup"], "failed")
+        self.assertIn("手动启动", status["message"])
+
+    def test_app_ready_probe_reads_the_complete_response(self):
+        path = str(self.path / "ready.sock")
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        server.bind(path)
+        server.listen(1)
+        def respond():
+            connection, _ = server.accept()
+            with connection:
+                connection.sendall(b"REA")
+                connection.sendall(b"DY\n")
+        thread = threading.Thread(target=respond)
+        thread.start()
+        try:
+            with mock.patch.object(updater, "APP_READY_SOCKET", path):
+                self.assertTrue(updater.app_is_ready())
+            thread.join(timeout=5)
+            self.assertFalse(thread.is_alive())
+        finally:
+            server.close()
 
     def test_install_failure_explains_common_causes(self):
         result = subprocess.CompletedProcess([], 100, stdout=b"The following packages have unmet dependencies:",

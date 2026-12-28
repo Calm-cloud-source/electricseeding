@@ -18,7 +18,7 @@ public:
     void close() override;
 
 protected:
-    bool send(uint32_t id, const uint8_t data[8]) override;
+    bool send(uint32_t id, const uint8_t data[8], uint8_t dlc) override;
     bool recv(uint32_t& id, uint8_t data[8]) override;
 
 private:

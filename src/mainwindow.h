@@ -31,6 +31,7 @@ class SideDetailPanel;
 class TitleBar;
 class Profile;
 class UpdateNotifier;
+class ControllerOtaSession;
 
 class MainWindow : public QMainWindow
 {
@@ -69,10 +70,12 @@ private:
     void showMotorCoefficientEditor(int row);
     void finishRowSeedingCoefficient(int result);
     void queryControllerInfo();
+    QString controllerUpgradeReadiness() const;
     void handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data);
 
     Profile *m_profile;
     UpdateNotifier *m_updateNotifier;
+    ControllerOtaSession *m_controllerOtaSession = nullptr;
     QString m_configFilePath;
     TitleBar *m_titleBar;
     Sidebar *m_sidebar;
@@ -90,6 +93,9 @@ private:
     double m_controllerSpeedKmh; // 主控实际车速，-1表示尚未收到有效值。
     bool m_controllerSeeding = false;
     bool m_controllerHeartbeatLost = false;
+    int m_controllerMachineState = -1;
+    QElapsedTimer m_lastControllerHeartbeat;
+    bool m_canAvailable = false;
     QElapsedTimer m_workClock;
     double m_workAreaMu = 0.0;
     double m_workSeconds = 0.0;

@@ -19,14 +19,26 @@ add_subdirectory(third_party/spdlog-1.17.0 EXCLUDE_FROM_ALL)
 
 add_executable(electricseeding 
     resources/resources.qrc
+    src/applicationinstance.cpp
+    src/applicationinstance.h
     src/buttonsound.cpp
     src/buttonsound.h
+    src/controllerfirmware.cpp
+    src/controllerfirmware.h
+    src/controllerfirmwaredialog.cpp
+    src/controllerfirmwaredialog.h
+    src/controllerotaprotocol.cpp
+    src/controllerotaprotocol.h
+    src/controllerotasession.cpp
+    src/controllerotasession.h
     src/profile.cpp
     src/profile.h
     src/democontrolpanel.cpp
     src/democontrolpanel.h
     src/faultdetailpage.cpp
     src/faultdetailpage.h
+    src/firmwareimage.cpp
+    src/firmwareimage.h
     src/infodetailpage.cpp
     src/infodetailpage.h
     src/main.cpp
@@ -133,6 +145,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(electricseeding PRIVATE "-Wl,--disable-new-dtags")
     install(TARGETS electricseeding RUNTIME DESTINATION bin
         PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+    add_executable(electricseeding-update-wait src/updatewaiter.cpp)
+    target_link_libraries(electricseeding-update-wait PRIVATE Qt5::Widgets)
+    install(TARGETS electricseeding-update-wait RUNTIME DESTINATION lib/electricseeding
+        PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
     install(DIRECTORY resources/fonts/ DESTINATION share/electricseeding/fonts
         FILE_PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ
         DIRECTORY_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
@@ -170,7 +186,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "YISU electric seeding application")
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-    set(ELECTRICSEEDING_DEBIAN_RELEASE "20" CACHE STRING "Debian package release number")
+    set(CPACK_DEBIAN_COMPRESSION_TYPE xz)
+    set(ELECTRICSEEDING_DEBIAN_RELEASE "30" CACHE STRING "Debian package release number")
     set(CPACK_DEBIAN_PACKAGE_RELEASE "${ELECTRICSEEDING_DEBIAN_RELEASE}")
     set(CPACK_DEBIAN_PACKAGE_DEPENDS "python3 (>= 3.6), openssl")
     set(CPACK_DEBIAN_PACKAGE_SECTION utils)

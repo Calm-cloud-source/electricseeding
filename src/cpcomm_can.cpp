@@ -81,12 +81,12 @@ void cpcomm_can::close() {
     std::queue<received_frame>().swap(received_frames_);
 }
 
-bool cpcomm_can::send(uint32_t id, const uint8_t data[8]) {
+bool cpcomm_can::send(uint32_t id, const uint8_t data[8], uint8_t dlc) {
     if (!protocol_ || !protocol_->isReady()) return false;
     try {
-        // 11位标准帧、数据帧、8字节；SDK 调用成功不等于主控执行成功。
+        // 11位标准帧、数据帧；SDK 调用成功不等于主控执行成功。
         protocol_->sendCanFrame(static_cast<ICPCanFrame::Channel>(channel_),
-                                id, false, false, 8, data);
+                                id, false, false, dlc, data);
         return true;
     } catch (const CPBusException& error) {
         spdlog::error("CPComm send failed: {}", error.what());

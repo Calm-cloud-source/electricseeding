@@ -12,6 +12,7 @@ class QNetworkAccessManager;
 class QProcess;
 class QWidget;
 class UpgradeDialog;
+class ControllerOtaSession;
 
 class UpdateNotifier : public QObject
 {
@@ -23,6 +24,8 @@ public:
                             bool startAutomatically = true);
     void checkNow();
     void showUpgradeCenter(bool downloadNow = false);
+    void setControllerUpgradeContext(ControllerOtaSession *session,
+                                     const std::function<QString()> &readiness);
 
 signals:
     void promptShown(const QString &version);
@@ -38,6 +41,8 @@ private:
     QNetworkAccessManager *m_network;
     QString m_versionOverride;
     QPointer<UpgradeDialog> m_dialog;
+    QPointer<ControllerOtaSession> m_controllerSession;
+    std::function<QString()> m_controllerReadiness;
     QPointer<QProcess> m_versionQuery;
     QTimer m_checkTimer;
     QTimer m_promptTimer;

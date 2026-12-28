@@ -3,8 +3,10 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QProgressBar>
 #include <QScrollArea>
 #include <QScroller>
+#include <QTimer>
 #include <QToolButton>
 
 SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
@@ -88,6 +90,7 @@ SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
     fillButton->setObjectName("startSeedFillButton");
     fillButton->setFixedSize(236, 56);
     fillButton->setText("一键充种");
+    fillButton->setAccessibleName("一键充种");
     fillButton->setCursor(Qt::PointingHandCursor);
     fillButton->setStyleSheet(
         "QToolButton {"
@@ -113,6 +116,51 @@ SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
     );
     m_fillButton = fillButton;
 
+    // Place the progress inside the existing button so the list and other
+    // controls do not move, and touch events still reach the button.
+    m_fillProgressOverlay = new QWidget(fillButton);
+    m_fillProgressOverlay->setObjectName("seedFillProgressOverlay");
+    m_fillProgressOverlay->setGeometry(fillButton->rect());
+    m_fillProgressOverlay->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_fillProgressOverlay->setStyleSheet("background: transparent; border: none;");
+    QVBoxLayout *progressLayout = new QVBoxLayout(m_fillProgressOverlay);
+    progressLayout->setContentsMargins(12, 7, 12, 7);
+    progressLayout->setSpacing(5);
+    QHBoxLayout *progressHeading = new QHBoxLayout;
+    progressHeading->setSpacing(4);
+    m_fillProgressTitle = new QLabel(m_fillProgressOverlay);
+    m_fillProgressTitle->setObjectName("seedFillProgressTitle");
+    m_fillProgressTitle->setStyleSheet(
+        "color: #227BAE; font-family: MiSans; font-size: 15px; font-weight: 600;");
+    m_fillProgressDetail = new QLabel(m_fillProgressOverlay);
+    m_fillProgressDetail->setObjectName("seedFillProgressDetail");
+    m_fillProgressDetail->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_fillProgressDetail->setStyleSheet(
+        "color: #227BAE; font-family: MiSans; font-size: 13px; font-weight: 600;");
+    progressHeading->addWidget(m_fillProgressTitle, 1);
+    progressHeading->addWidget(m_fillProgressDetail);
+    progressLayout->addLayout(progressHeading);
+    m_fillProgressBar = new QProgressBar(m_fillProgressOverlay);
+    m_fillProgressBar->setObjectName("seedFillProgressBar");
+    m_fillProgressBar->setRange(0, 5000);
+    m_fillProgressBar->setFixedHeight(8);
+    m_fillProgressBar->setTextVisible(false);
+    m_fillProgressBar->setStyleSheet(
+        "QProgressBar { background: #D9E9EA; border: none; border-radius: 4px; }"
+        "QProgressBar::chunk { border-radius: 4px;"
+        " background: qlineargradient(x1:0, y1:0, x2:1, y2:0,"
+        " stop:0 #2E89C9, stop:1 #23B889); }");
+    progressLayout->addWidget(m_fillProgressBar);
+    m_fillProgressOverlay->hide();
+
+    m_fillProgressTimer = new QTimer(this);
+    m_fillProgressTimer->setTimerType(Qt::PreciseTimer);
+    m_fillProgressTimer->setInterval(50);
+    connect(m_fillProgressTimer, &QTimer::timeout, this, &SeedFillDetailPage::updateFillProgress);
+    m_fillProgressDismissTimer = new QTimer(this);
+    m_fillProgressDismissTimer->setSingleShot(true);
+    connect(m_fillProgressDismissTimer, &QTimer::timeout, this, &SeedFillDetailPage::hideFillProgress);
+
     m_clearButton = new QToolButton(contentArea);
     m_clearButton->setObjectName("clearSeedButton");
     m_clearButton->setFixedSize(236, 56);
@@ -121,9 +169,11 @@ SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
     m_clearButton->setStyleSheet(fillButton->styleSheet());
     connect(fillButton, &QToolButton::clicked, this, [this] {
         emit seedActionRequested(configuredMotorMask(), 0);
+        startFillProgress();
     });
     connect(m_clearButton, &QToolButton::clicked, this, [this] {
         emit seedActionRequested(configuredMotorMask(), 1);
+        hideFillProgress();
     });
 
     QVBoxLayout *motorList = new QVBoxLayout;
@@ -190,7 +240,45 @@ quint32 SeedFillDetailPage::configuredMotorMask() const
 void SeedFillDetailPage::updateFillControls()
 {
     const bool charging = m_machineState == 3;
-    m_fillButton->setText(charging ? "充种中" : "一键充种");
+    m_fillButton->setText(m_fillProgressOverlay->isHidden()
+                              ? (charging ? "充种中" : "一键充种") : QString());
+}
+
+void SeedFillDetailPage::startFillProgress()
+{
+    m_fillProgressDismissTimer->stop();
+    m_fillProgressElapsed.start();
+    m_fillProgressBar->setValue(0);
+    m_fillProgressTitle->setText("充种计时中");
+    m_fillProgressDetail->setText("0%");
+    m_fillButton->setAccessibleDescription("充种计时中，0%");
+    m_fillProgressOverlay->show();
+    updateFillControls();
+    m_fillProgressTimer->start();
+}
+
+void SeedFillDetailPage::updateFillProgress()
+{
+    const int elapsedMs = int(qBound<qint64>(0, m_fillProgressElapsed.elapsed(), 5000));
+    m_fillProgressBar->setValue(elapsedMs);
+    m_fillProgressDetail->setText(QString::number(elapsedMs / 50) + "%");
+    m_fillButton->setAccessibleDescription("充种计时中，" + m_fillProgressDetail->text());
+    if (elapsedMs < 5000) return;
+
+    m_fillProgressTimer->stop();
+    m_fillProgressTitle->setText("充种完成");
+    m_fillProgressDetail->setText("5秒计时");
+    m_fillButton->setAccessibleDescription("充种完成，5秒计时结果");
+    m_fillProgressDismissTimer->start(4000);
+}
+
+void SeedFillDetailPage::hideFillProgress()
+{
+    m_fillProgressTimer->stop();
+    m_fillProgressDismissTimer->stop();
+    m_fillProgressOverlay->hide();
+    m_fillButton->setAccessibleDescription(QString());
+    updateFillControls();
 }
 
 void SeedFillDetailPage::setRowCount(int rowCount)

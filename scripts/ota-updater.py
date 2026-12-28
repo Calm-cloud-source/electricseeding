@@ -14,10 +14,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 DATA_DIR = "/var/lib/electricseeding-ota"
 PUBLIC_KEY = "/usr/share/electricseeding/ota-public-key.pem"
 PACKAGE_NAME = "electricseeding"
+APP_READY_SOCKET = "/var/lib/electricseeding/.electricseeding-instance.socket"
 MAX_PACKAGE_SIZE = 256 * 1024 * 1024
 MAX_SIGNATURE_SIZE = 16 * 1024
 MAX_REQUEST_SIZE = 8192
@@ -104,9 +106,11 @@ def prepare_update(package, signature, staging_root, public_key,
         raise
 
 
-def set_status(data_dir, state, message, version=""):
+def set_status(data_dir, state, message, version="", startup=""):
     entry = {"state": state, "message": message, "version": version,
              "timestamp": int(time.time())}
+    if startup:
+        entry["startup"] = startup
     fd, temp_name = tempfile.mkstemp(prefix=".status-", dir=data_dir)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
@@ -207,7 +211,7 @@ def peer_process_id():
         connection.close()
 
 
-def wait_for_exit(pid, timeout=15):
+def wait_for_exit(pid, timeout=60):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
@@ -232,30 +236,131 @@ def app_processes():
     return result
 
 
+def wait_for_no_app_processes(timeout=15):
+    """Allow a concurrent launch to notice the update lock and exit."""
+    deadline = time.monotonic() + timeout
+    while app_processes():
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.1)
+    return True
+
+
 def was_service_active():
     return run_command(["/bin/systemctl", "is-active", "--quiet", "electricseeding.service"]).returncode == 0
 
 
-def restart_application(service_active, request):
-    if service_active:
-        return run_command(["/bin/systemctl", "start", "electricseeding.service"], timeout=30).returncode == 0
-
+def start_desktop_process(request, purpose):
     display = request.get("display", "")
     if not isinstance(display, str) or not re.fullmatch(r":[0-9]{1,3}(?:\.[0-9]{1,2})?", display):
         display = ":0.0"
+    user = pwd.getpwnam("linaro")
     args = ["/usr/bin/systemd-run", "--quiet", "--collect", "--uid=linaro",
-            "--unit=electricseeding-ota-relaunch-{}".format(os.getpid()),
+            "--unit=electricseeding-ota-{}-{}".format(purpose, uuid.uuid4().hex[:12]),
             "--setenv=DISPLAY={}".format(display)]
     authority = request.get("xauthority", "")
-    if isinstance(authority, str) and authority.startswith("/") and len(authority) <= 512 and "\x00" not in authority:
+    if not (isinstance(authority, str) and authority.startswith("/") and len(authority) <= 512 and "\x00" not in authority):
+        fallback = os.path.join(user.pw_dir, ".Xauthority")
+        authority = fallback if os.path.isfile(fallback) else ""
+    if authority:
         args.append("--setenv=XAUTHORITY={}".format(authority))
-    runtime = "/run/user/{}".format(pwd.getpwnam("linaro").pw_uid)
-    if request.get("runtime_dir") == runtime:
+    runtime = "/run/user/{}".format(user.pw_uid)
+    if request.get("runtime_dir") == runtime or os.path.isdir(runtime):
         args.append("--setenv=XDG_RUNTIME_DIR={}".format(runtime))
-    if request.get("session_bus") == "unix:path={}/bus".format(runtime):
+    if request.get("session_bus") == "unix:path={}/bus".format(runtime) or os.path.exists(runtime + "/bus"):
         args.append("--setenv=DBUS_SESSION_BUS_ADDRESS=unix:path={}/bus".format(runtime))
     args.append("/usr/lib/electricseeding/electricseeding-launch")
-    return run_command(args, timeout=30).returncode == 0
+    result = run_command(args, timeout=30)
+    if result.returncode:
+        log_error("OTA {} launch failed: {}".format(purpose, result.stderr.decode("utf-8", "replace")[-1000:]))
+    return result.returncode == 0
+
+
+def restart_application(service_active, request):
+    if service_active:
+        try:
+            result = run_command(["/bin/systemctl", "start", "electricseeding.service"], timeout=30)
+            if result.returncode == 0:
+                return True
+            log_error("OTA service restart failed, trying desktop launch: {}".format(
+                result.stderr.decode("utf-8", "replace")[-1000:]))
+        except UpdateError as exc:
+            log_error("OTA service restart failed, trying desktop launch: {}".format(exc))
+    return start_desktop_process(request, "relaunch")
+
+
+def show_update_waiter(request):
+    # The launcher switches to the separate waiter while update.lock is held.
+    # A transient unit survives stopping the APP's own systemd service.
+    return start_desktop_process(request, "wait")
+
+
+def app_is_ready():
+    """A live UI event loop answers through the single-instance socket."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            connection.settimeout(0.5)
+            connection.connect(APP_READY_SOCKET)
+            response = b""
+            while len(response) < 6:
+                part = connection.recv(6 - len(response))
+                if not part:
+                    break
+                response += part
+            return response == b"READY\n"
+    except OSError:
+        return False
+
+
+def wait_for_app_ready(timeout=45, absent_grace=8):
+    start = time.monotonic()
+    while time.monotonic() - start < timeout:
+        if app_is_ready():
+            return True
+        if time.monotonic() - start >= absent_grace and not app_processes():
+            return False
+        time.sleep(0.5)
+    return False
+
+
+def ensure_application_running(service_active, request):
+    """Retry failed launches, but never kill an app that is still starting."""
+    for attempt in range(3):
+        if app_is_ready():
+            return True
+        if not app_processes():
+            try:
+                # If the service accepted the first request but exited before
+                # the UI became ready, retry in the original desktop session.
+                if not restart_application(service_active and attempt == 0, request):
+                    log_error("OTA restart attempt {} was rejected".format(attempt + 1))
+            except Exception as exc:
+                log_error("OTA restart attempt {} failed: {}".format(attempt + 1, exc))
+        if wait_for_app_ready():
+            return True
+        if app_processes():
+            log_error("APP process exists but did not report its UI ready")
+            return False
+        if attempt < 2:
+            time.sleep(2)
+    log_error("APP did not start after three OTA restart attempts")
+    return False
+
+
+def record_restart_result(service_active, request, state, message, version):
+    try:
+        ready = ensure_application_running(service_active, request)
+    except Exception as exc:
+        log_error("OTA restart verification failed: {}".format(exc))
+        ready = False
+    if state == "installed":
+        message = "安装完成，APP 已自动打开" if ready else "安装完成，但 APP 未能自动打开，请手动启动"
+    elif not ready:
+        message += "；APP 未能自动打开，请手动启动"
+    try:
+        set_status(DATA_DIR, state, message, version, "ready" if ready else "failed")
+    except OSError as exc:
+        log_error("Could not save OTA restart status: {}".format(exc))
 
 
 def ensure_secure_directory(path, mode):
@@ -293,6 +398,11 @@ def main():
                 request.get("package"), request.get("signature"), staging_root, PUBLIC_KEY)
             service_active = was_service_active()
             set_status(DATA_DIR, "installing", "正在安装，请勿关闭电源", version)
+            try:
+                if not show_update_waiter(request):
+                    log_error("Could not show the OTA installation waiting window")
+            except Exception as waiter_error:
+                log_error("Could not show the OTA installation waiting window: {}".format(waiter_error))
             accepted = True
             reply({"ok": True, "state": "installing", "version": version})
             if not wait_for_exit(peer_pid):
@@ -301,7 +411,7 @@ def main():
                 stopped = run_command(["/bin/systemctl", "stop", "electricseeding.service"], timeout=30)
                 if stopped.returncode:
                     raise UpdateError("无法停止 APP 服务")
-            if app_processes():
+            if not wait_for_no_app_processes():
                 raise UpdateError("仍有 APP 实例运行，请关闭其他实例后重试")
 
             # 下载已由 APP 完成，文件在仅 root 可读取的目录内；apt 只处理已验签的本地包。
@@ -316,26 +426,18 @@ def main():
                                    "-f=${db:Status-Status}:${Version}", PACKAGE_NAME])
             if installed != "installed:" + version:
                 raise UpdateError("安装后版本或软件包状态不正确")
-            set_status(DATA_DIR, "installed", "安装完成，如未自动打开请手动启动", version)
+            set_status(DATA_DIR, "installed", "安装完成，正在打开 APP", version, "pending")
             # 让新进程通过启动锁；安装已经结束，重启失败不应误报安装失败。
             fcntl.flock(lock, fcntl.LOCK_UN)
-            try:
-                if not restart_application(service_active, request):
-                    log_error("OTA restart failed; the user may start the app manually")
-            except Exception as restart_error:
-                log_error("OTA restart failed: {}".format(restart_error))
+            record_restart_result(service_active, request, "installed", "", version)
             return 0
         except Exception as exc:
             message = str(exc) if isinstance(exc, UpdateError) else "升级服务出错，请查看系统日志"
             log_error("OTA error: {}".format(exc))
             if accepted:
-                set_status(DATA_DIR, "failed", message, version)
+                set_status(DATA_DIR, "failed", message, version, "pending")
                 fcntl.flock(lock, fcntl.LOCK_UN)
-                if not app_processes():
-                    try:
-                        restart_application(service_active, request)
-                    except Exception as restart_error:
-                        log_error("OTA restart failed: {}".format(restart_error))
+                record_restart_result(service_active, request, "failed", message, version)
             else:
                 try:
                     reply({"ok": False, "message": message})

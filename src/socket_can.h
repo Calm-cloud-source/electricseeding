@@ -22,6 +22,10 @@ class socket_can {
         uint8_t cmd;
         uint8_t payload[6];
         uint8_t seq;
+        bool raw = false;
+        uint8_t dlc = 8;
+        std::array<uint8_t, 8> data{};
+        std::function<void(bool)> completion;
     };
 
     struct pending_ack {
@@ -40,6 +44,9 @@ public:
     virtual void close();
     // 返回入队指令的序号(0~255)，失败返回-1；不等待应答。
     int post_cmd(uint32_t id, uint8_t cmd, const uint8_t payload6[6]);
+    // Completion runs on the sender thread and only confirms transport submission.
+    bool post_raw(uint32_t id, const uint8_t *data, uint8_t dlc,
+                  std::function<void(bool)> completion = {});
     void set_receive_callback(std::function<void(uint32_t, const std::array<uint8_t, 8>&)> handler);
     void set_error_callback(std::function<void(uint8_t, uint8_t, CommandError)> callback);
     void set_heartbeat_timeout_callback(std::function<void()> callback);
@@ -47,7 +54,7 @@ public:
 protected:
     // 两种设备共用队列、应答和心跳处理，只替换底层收发。
     void start_threads();
-    virtual bool send(uint32_t id, const uint8_t data[8]);
+    virtual bool send(uint32_t id, const uint8_t data[8], uint8_t dlc);
     virtual bool recv(uint32_t& id, uint8_t data[8]);
 
 private:

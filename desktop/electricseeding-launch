@@ -1,4 +1,12 @@
 #!/bin/sh
 
 export LD_LIBRARY_PATH="/usr/lib/electricseeding:/usr/lib/qt5/lib:/usr/lib/aarch64-linux-gnu/mali/${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+# Do not start an APP binary while its package is being replaced. The waiter is
+# a separate process so it does not obstruct the installer's process check.
+update_lock=/var/lib/electricseeding-ota/update.lock
+if [ -f "$update_lock" ] && command -v flock >/dev/null 2>&1 && \
+   ! flock -s -n "$update_lock" true; then
+    exec /usr/lib/electricseeding/electricseeding-update-wait
+fi
 exec /usr/bin/electricseeding "$@"

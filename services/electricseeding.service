@@ -8,8 +8,10 @@ Type=simple
 User=linaro
 WorkingDirectory=/var/lib/electricseeding
 Environment="LD_LIBRARY_PATH=/usr/lib/electricseeding:/usr/lib/qt5/lib:/usr/lib/aarch64-linux-gnu/mali/" "DISPLAY=:0.0" "QML_XHR_ALLOW_FILE_READ=1"
-ExecStart=/usr/bin/electricseeding
+ExecStart=/usr/lib/electricseeding/electricseeding-launch
 Restart=always
 RestartSec=1
+SuccessExitStatus=42
+RestartPreventExitStatus=42
 [Install]
 WantedBy=multi-user.target

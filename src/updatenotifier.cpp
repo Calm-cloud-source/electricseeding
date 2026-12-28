@@ -1,5 +1,6 @@
 #include "updatenotifier.h"
 #include "upgradedialog.h"
+#include "controllerotasession.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -93,6 +94,7 @@ void UpdateNotifier::createDialog(const QString &installedVersion)
 {
     if (m_dialog) return;
     m_dialog = new UpgradeDialog(m_isMachineWorking, m_window, m_network, installedVersion);
+    m_dialog->setControllerUpgradeContext(m_controllerSession, m_controllerReadiness);
     connect(m_dialog, &UpgradeDialog::automaticCheckFinished, this,
             [this](const QString &version, bool error) {
         m_checking = false;
@@ -109,6 +111,14 @@ void UpdateNotifier::createDialog(const QString &installedVersion)
         m_window->close();
         QCoreApplication::quit();
     });
+}
+
+void UpdateNotifier::setControllerUpgradeContext(ControllerOtaSession *session,
+                                                  const std::function<QString()> &readiness)
+{
+    m_controllerSession = session;
+    m_controllerReadiness = readiness;
+    if (m_dialog) m_dialog->setControllerUpgradeContext(session, readiness);
 }
 
 void UpdateNotifier::queryInstalledVersion()

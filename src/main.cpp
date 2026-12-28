@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QMessageBox>
 #include <QStringList>
 
 #include <spdlog/logger.h>
@@ -25,6 +26,7 @@
 #include "profile.h"
 #include "mainwindow.h"
 #include "buttonsound.h"
+#include "applicationinstance.h"
 
 namespace {
 const char kAppBuildIdentity[] =
@@ -150,6 +152,11 @@ int main(int argc, char *argv[])
     }
 
     if (updateInProgress()) {
+#ifdef Q_OS_LINUX
+        // Replace this process so the installer never sees a second APP instance.
+        ::execl("/usr/lib/electricseeding/electricseeding-update-wait",
+                "electricseeding-update-wait", static_cast<char *>(nullptr));
+#endif
         std::fputs("APP update in progress; please wait before starting.\n", stderr);
         return 1;
     }
@@ -158,11 +165,6 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("electricseeding");
 
-    ButtonSoundPlayer buttonSound;
-    ButtonSoundFeedback buttonSoundFeedback([&buttonSound](ButtonSoundType type) { buttonSound.play(type); });
-    app.installEventFilter(&buttonSoundFeedback);
-
-    Profile &profile = Profile::get_instance();
 #ifdef Q_OS_LINUX
     const QDir configDirectory("/var/lib/electricseeding");
 #else
@@ -172,6 +174,21 @@ int main(int argc, char *argv[])
         spdlog::critical("Unable to create configuration directory: {}", configDirectory.path().toStdString());
         return 1;
     }
+#ifdef Q_OS_LINUX
+    ApplicationInstance instance(configDirectory.path());
+    const ApplicationInstance::Result instanceResult = instance.acquire();
+    if (instanceResult == ApplicationInstance::AlreadyRunning) return 42;
+    if (instanceResult == ApplicationInstance::Error) {
+        QMessageBox::critical(nullptr, "无法启动", "无法访问 APP 运行目录，请检查目录权限。");
+        return 1;
+    }
+#endif
+
+    ButtonSoundPlayer buttonSound;
+    ButtonSoundFeedback buttonSoundFeedback([&buttonSound](ButtonSoundType type) { buttonSound.play(type); });
+    app.installEventFilter(&buttonSoundFeedback);
+
+    Profile &profile = Profile::get_instance();
     const QString configFilePath = configDirectory.filePath("electricseeding.ini");
     const bool configMissing = !QFileInfo::exists(configFilePath);
     if (configMissing) {
@@ -210,6 +227,15 @@ int main(int argc, char *argv[])
     }
 
     MainWindow window(&profile, configFilePath);
+#ifdef Q_OS_LINUX
+    instance.setActivationHandler([&window] {
+        QWidget *target = QApplication::activeModalWidget();
+        if (!target) target = &window;
+        if (target->isMinimized()) target->showNormal();
+        target->raise();
+        target->activateWindow();
+    });
+#endif
     window.showFullScreen();
 
     const int exitCode = app.exec();
