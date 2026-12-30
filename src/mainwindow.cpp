@@ -1,8 +1,13 @@
+// 模块说明：连接各业务界面、CAN 通信、设备反馈与参数管理。
+#include "language.h"
 #include "mainwindow.h"
 
 #include "profile.h"
 #include "controllerotasession.h"
 #include "democontrolpanel.h"
+#ifdef ELECTRICSEEDING_DEMO_WARNINGS
+#include "demowarnings.h"
+#endif
 #include "faultdetailpage.h"
 #include "infodetailpage.h"
 #include "maincontentwidget.h"
@@ -81,7 +86,7 @@ void showSaveResult(QWidget *parent, const QString &title, const QString &messag
         "background: transparent; border: none; color: #111111;"
         "font-family: MiSans; font-size: 20px; font-weight: 450;");
     contentLayout->addWidget(messageLabel);
-    QPushButton *confirmButton = new QPushButton("确定", &dialog);
+    QPushButton *confirmButton = new QPushButton(Language::text("确定"), &dialog);
     confirmButton->setFixedSize(104, 44);
     confirmButton->setDefault(true);
     confirmButton->setCursor(Qt::PointingHandCursor);
@@ -300,6 +305,7 @@ void resetOpacity(QWidget *target)
 
 } // namespace
 
+// 初始化业务页面、CAN 通道、定时任务与界面信号连接。
 MainWindow::MainWindow(Profile *profile,
                         const QString &configFilePath,
                         QWidget *parent, const char *canInterface)
@@ -369,7 +375,7 @@ MainWindow::MainWindow(Profile *profile,
         return m_controllerSeeding || m_controllerSpeedKmh > 0.05;
     });
     m_updateNotifier->setControllerUpgradeContext(m_controllerOtaSession,
-                                                  [this] { return controllerUpgradeReadiness(); });
+                                              [this] { return controllerUpgradeReadiness(); });
     connect(m_infoPage, &InfoDetailPage::upgradeRequested, this, [this] {
         m_updateNotifier->showUpgradeCenter();
     });
@@ -377,7 +383,7 @@ MainWindow::MainWindow(Profile *profile,
     connect(m_content, &MainContentWidget::motorVisibilityChanged,
             m_seedFillPage, &SeedFillDetailPage::setMotorVisible);
     m_detailPageIndexes[2] = m_sideDetailPanel->addPage(m_seedFillPage);
-    m_autoChargeNotice = new QLabel("补种完成，充种中…", this);
+    m_autoChargeNotice = new QLabel(Language::text("补种完成，充种中…"), this);
     m_autoChargeNotice->setAlignment(Qt::AlignCenter);
     m_autoChargeNotice->setStyleSheet(
         "background: white; color: #2E89C9; border: 1px solid #D6DFE5;"
@@ -396,7 +402,7 @@ MainWindow::MainWindow(Profile *profile,
         const uint8_t payload[6] = {mask, 0, 0, 0, 0, 0};
         const int sequence = m_can.post_cmd(0x183, 0x26, payload);
         if (sequence < 0) {
-            showSaveResult(this, "测速源", "CAN通道未打开，指令未发送");
+            showSaveResult(this, Language::text("测速源"), Language::text("CAN通道未打开，指令未发送"));
             return;
         }
         m_speedSourceSequence = sequence;
@@ -443,16 +449,16 @@ MainWindow::MainWindow(Profile *profile,
     connect(settingsDetailPage, &SettingsDetailPage::saveRequested,
             this, [this, settingsDetailPage]() {
         if (m_profile == nullptr) {
-            showSaveResult(this, "保存失败", "配置不可用");
+            showSaveResult(this, Language::text("保存失败"), Language::text("配置不可用"));
             return;
         }
         saveTrajectoryRules(m_profile,
                             settingsDetailPage->rules(),
                             settingsDetailPage->shutdownColor());
         if (m_profile->save(m_configFilePath.toStdString())) {
-            showSaveResult(this, "轨迹颜色", "保存成功");
+            showSaveResult(this, Language::text("轨迹颜色"), Language::text("保存成功"));
         } else {
-            showSaveResult(this, "保存失败", "无法写入配置");
+            showSaveResult(this, Language::text("保存失败"), Language::text("无法写入配置"));
         }
     });
     connect(settingsDetailPage, &SettingsDetailPage::returnRequested,
@@ -560,7 +566,7 @@ MainWindow::MainWindow(Profile *profile,
             }
             if (cmd == 0x04 && m_permissionSequence == sequence) {
                 m_permissionSequence = -1;
-                showSaveResult(this, "权限设置", sendFailed ? "指令发送失败，请重新选择" : "主控应答超时，请重新选择");
+                showSaveResult(this, Language::text("权限设置"), sendFailed ? Language::text("指令发送失败，请重新选择") : Language::text("主控应答超时，请重新选择"));
                 return;
             }
             if (cmd == 0x01 && m_versionQuerySequence == sequence) {
@@ -572,7 +578,7 @@ MainWindow::MainWindow(Profile *profile,
                 m_speedSourceSequence = -1;
                 m_speedPage->setRequestPending(false);
                 if (sendFailed) {
-                    showSaveResult(this, "测速源", "指令发送失败，请重新选择");
+                    showSaveResult(this, Language::text("测速源"), Language::text("指令发送失败，请重新选择"));
                     return;
                 }
                 handleSpeedSourceResult(-1);
@@ -585,7 +591,7 @@ MainWindow::MainWindow(Profile *profile,
             }
             if (cmd != 0x21 || m_parameterSaveSequence != sequence) return;
             m_parameterSaveSequence = -1;
-            showSaveResult(this, "保存失败", sendFailed ? "指令发送失败，请重新保存" : "主控应答超时，请重新保存");
+            showSaveResult(this, Language::text("保存失败"), sendFailed ? Language::text("指令发送失败，请重新保存") : Language::text("主控应答超时，请重新保存"));
         }, Qt::QueuedConnection);
     });
     m_canAvailable = m_can.open(canInterface);
@@ -595,8 +601,12 @@ MainWindow::MainWindow(Profile *profile,
         const uint8_t motorPayload[6] = {1, 0, 0, 0, 0, 0};
         m_can.post_cmd(0x184, 0x30, motorPayload);
     }
+#ifdef ELECTRICSEEDING_DEMO_WARNINGS
+    installDemoWarnings(this, m_infoPage, m_faultPage);
+#endif
 }
 
+// 处理主窗口相关的输入和界面事件。
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
     if (m_coefficientEditor && m_coefficientEditor->isVisible()) {
@@ -618,11 +628,12 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
     return QMainWindow::eventFilter(watched, event);
 }
 
+// 关闭前处理设备和窗口退出流程。
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     if (m_controllerOtaSession && m_controllerOtaSession->active()) {
         event->ignore();
-        showSaveResult(this, "控制器升级", "固件传输进行中，请等待结果后再关闭 APP。");
+        showSaveResult(this, Language::text("控制器升级"), Language::text("固件传输进行中，请等待结果后再关闭 APP。"));
         return;
     }
     m_speedSourceSequence = -1;
@@ -638,17 +649,19 @@ void MainWindow::closeEvent(QCloseEvent *event)
     QMainWindow::closeEvent(event);
 }
 
+// 检查控制器升级前所需的设备状态，返回不可升级的原因。
 QString MainWindow::controllerUpgradeReadiness() const
 {
-    if (!m_canAvailable) return "CAN 通道未打开，无法升级。";
+    if (!m_canAvailable) return Language::text("CAN 通道未打开，无法升级。");
     if (!m_lastControllerHeartbeat.isValid() || m_lastControllerHeartbeat.elapsed() > 1000)
-        return "未收到主控实时状态，请检查 CAN 连接。";
-    if (m_controllerMachineState != 0) return "主控需要处于待机状态才能升级。";
-    if (m_controllerSpeedKmh < 0) return "车速未上报，无法确认车辆停稳。";
-    if (m_controllerSpeedKmh != 0.0) return "车辆未停稳，请停车后再升级。";
+        return Language::text("未收到主控实时状态，请检查 CAN 连接。");
+    if (m_controllerMachineState != 0) return Language::text("主控需要处于待机状态才能升级。");
+    if (m_controllerSpeedKmh < 0) return Language::text("车速未上报，无法确认车辆停稳。");
+    if (m_controllerSpeedKmh != 0.0) return Language::text("车辆未停稳，请停车后再升级。");
     return QString();
 }
 
+// 从详情或参数页面返回主界面。
 void MainWindow::restoreHomePage()
 {
     stopPageAnimation();
@@ -693,12 +706,14 @@ void MainWindow::restoreHomePage()
     m_pageAnimation->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
+// 根据当前状态判断是否允许进入设置。
 bool MainWindow::canOpenSettings() const
 {
     // 尚未收到有效车速时允许查看、编辑，参数下发仍需确认停车。
     return m_controllerSpeedKmh <= 0.0;
 }
 
+// 刷新设置入口的可用性。
 void MainWindow::updateSettingsAccess()
 {
     const bool enabled = canOpenSettings();
@@ -706,6 +721,7 @@ void MainWindow::updateSettingsAccess()
     m_plantSpacingPage->setVehicleStopped(m_controllerSpeedKmh == 0.0);
 }
 
+// 使用已知速度和工作状态累计本次作业数据。
 void MainWindow::updateWorkStatistics()
 {
     if (!m_workClock.isValid()) {
@@ -726,6 +742,7 @@ void MainWindow::updateWorkStatistics()
     m_infoPage->setDurationValue(QString::number(m_workSeconds / 3600.0, 'f', 3));
 }
 
+// 打开参数页面并同步当前应用的参数。
 void MainWindow::showParameterPage()
 {
     if (!canOpenSettings()) {
@@ -764,6 +781,7 @@ void MainWindow::showParameterPage()
     m_pageAnimation->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
+// 显示指定侧边详情页并执行相应布局动画。
 void MainWindow::showSideDetailPage(int buttonId, int pageIndex)
 {
     stopPanelAnimation();
@@ -803,6 +821,7 @@ void MainWindow::showSideDetailPage(int buttonId, int pageIndex)
     m_panelAnimation->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
+// 收起侧边详情页并恢复主界面布局。
 void MainWindow::hideSideDetailPage()
 {
     stopPanelAnimation();
@@ -834,6 +853,7 @@ void MainWindow::hideSideDetailPage()
     m_panelAnimation->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
+// 停止当前页面切换动画。
 void MainWindow::stopPageAnimation()
 {
     if (m_pageAnimation == nullptr) {
@@ -845,6 +865,7 @@ void MainWindow::stopPageAnimation()
     animation->stop();
 }
 
+// 停止当前侧边栏动画。
 void MainWindow::stopPanelAnimation()
 {
     if (m_panelAnimation == nullptr) {
@@ -856,6 +877,7 @@ void MainWindow::stopPanelAnimation()
     animation->stop();
 }
 
+// 把目标行位图及动作编码为 CAN 命令后入队。
 void MainWindow::sendMotorAction(quint32 mask, quint8 action)
 {
     // Data2~4为18位行位图：bit0对应第1行，bit17对应第18行。
@@ -870,6 +892,7 @@ void MainWindow::sendMotorAction(quint32 mask, quint8 action)
     spdlog::info("Motor command request: seq={} rows=0x{:05X} action={}", sequence, mask, action);
 }
 
+// 打开指定行的播种系数编辑界面。
 void MainWindow::showMotorCoefficientEditor(int row)
 {
     if (row < 1 || row > m_appliedRowCount) return;
@@ -915,9 +938,9 @@ void MainWindow::showMotorCoefficientEditor(int row)
     layout->setSpacing(8);
     QHBoxLayout *header = new QHBoxLayout;
     header->setSpacing(8);
-    QLabel *title = new QLabel(QString("第%1行 · 播量系数").arg(row), editor);
+    QLabel *title = new QLabel(Language::text("第%1行 · 播量系数").arg(row), editor);
     title->setStyleSheet("font-size: 18px; font-weight: 500;");
-    QLabel *status = new QLabel(previous == 0x7F ? "待设置" : "上次设置", editor);
+    QLabel *status = new QLabel(previous == 0x7F ? Language::text("待设置") : Language::text("上次设置"), editor);
     status->setObjectName("coefficientStatus");
     status->setWordWrap(false);
     status->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -935,8 +958,8 @@ void MainWindow::showMotorCoefficientEditor(int row)
     adjust->setSpacing(8);
     QPushButton *minus = new QPushButton("−", controls);
     QPushButton *plus = new QPushButton("+", controls);
-    minus->setAccessibleName("减少1%");
-    plus->setAccessibleName("增加1%");
+    minus->setAccessibleName(Language::text("减少1%"));
+    plus->setAccessibleName(Language::text("增加1%"));
     minus->setFixedSize(48, 48);
     plus->setFixedSize(48, 48);
     QSpinBox *value = new QSpinBox(controls);
@@ -962,16 +985,16 @@ void MainWindow::showMotorCoefficientEditor(int row)
     connect(value, QOverload<int>::of(&QSpinBox::valueChanged), editor,
             [value, status](int percent) {
         value->setPrefix(percent > 0 ? "+" : "");
-        status->setText("待保存");
+        status->setText(Language::text("待保存"));
         status->setStyleSheet("color: #7C8794; font-size: 12px;");
     });
     footer->addStretch();
-    QPushButton *close = new QPushButton("关闭", editor);
+    QPushButton *close = new QPushButton(Language::text("关闭"), editor);
     close->setObjectName("coefficientClose");
     close->setFixedSize(80, 32);
     connect(close, &QPushButton::clicked, editor, &QWidget::close);
     footer->addWidget(close);
-    QPushButton *save = new QPushButton("保存", editor);
+    QPushButton *save = new QPushButton(Language::text("保存"), editor);
     save->setObjectName("coefficientSave");
     save->setFixedSize(80, 32);
     connect(save, &QPushButton::clicked, editor,
@@ -983,6 +1006,7 @@ void MainWindow::showMotorCoefficientEditor(int row)
     qApp->installEventFilter(this);
 }
 
+// 发送单行播种系数设置请求。
 void MainWindow::setRowSeedingCoefficient(int row, int percent)
 {
     if (row < 1 || row > 18 || percent < -20 || percent > 20) {
@@ -1006,12 +1030,13 @@ void MainWindow::setRowSeedingCoefficient(int row, int percent)
         m_coefficientEditor->findChild<QWidget *>("coefficientControls")->setEnabled(false);
         m_coefficientEditor->findChild<QPushButton *>("coefficientSave")->setEnabled(false);
         QLabel *status = m_coefficientEditor->findChild<QLabel *>("coefficientStatus");
-        status->setText("保存中…");
+        status->setText(Language::text("保存中…"));
         status->setStyleSheet("color: #7C8794; font-size: 12px;");
     }
     spdlog::info("Row seeding coefficient sent: row={} percent={} seq={}", row, percent, sequence);
 }
 
+// 处理播种系数设置的结果或超时。
 void MainWindow::finishRowSeedingCoefficient(int result)
 {
     m_coefficientSequence = -1;
@@ -1027,11 +1052,11 @@ void MainWindow::finishRowSeedingCoefficient(int result)
     if (!m_coefficientEditor) return;
     QString message;
     if (result == 0)
-        message = savedLocally ? "已生效" : "生效，未存本地";
+        message = savedLocally ? Language::text("已生效") : Language::text("生效，未存本地");
     else if (result < 0)
-        message = result == -1 ? "发送失败" : "应答超时";
+        message = result == -1 ? Language::text("发送失败") : Language::text("应答超时");
     else
-        message = QString("被拒绝：0x%1").arg(result, 2, 16, QLatin1Char('0'));
+        message = Language::text("被拒绝：0x%1").arg(result, 2, 16, QLatin1Char('0'));
     QLabel *status = m_coefficientEditor->findChild<QLabel *>("coefficientStatus");
     status->setText(message);
     status->setStyleSheet(QString("color: %1; font-size: 12px;").arg(result == 0 && savedLocally ? "#169B62" : "#D84949"));
@@ -1039,6 +1064,7 @@ void MainWindow::finishRowSeedingCoefficient(int result)
     m_coefficientEditor->findChild<QPushButton *>("coefficientSave")->setEnabled(true);
 }
 
+// 请求更改主控操作权限。
 void MainWindow::setControllerPermission(int level)
 {
     if (level < 0 || level > 2) {
@@ -1050,7 +1076,7 @@ void MainWindow::setControllerPermission(int level)
     const uint8_t payload[6] = {static_cast<uint8_t>(level), 0, 0, 0, 0, 0};
     const int sequence = m_can.post_cmd(0x183, 0x04, payload);
     if (sequence < 0) {
-        showSaveResult(this, "权限设置", "CAN通道未打开或队列已满，指令未发送");
+        showSaveResult(this, Language::text("权限设置"), Language::text("CAN通道未打开或队列已满，指令未发送"));
         return;
     }
     m_permissionSequence = sequence;
@@ -1058,6 +1084,7 @@ void MainWindow::setControllerPermission(int level)
     spdlog::info("Controller permission sent: level={} seq={}", level, sequence);
 }
 
+// 发送主控版本和参数查询。
 void MainWindow::queryControllerInfo()
 {
     const uint8_t payload[6] = {};
@@ -1067,12 +1094,15 @@ void MainWindow::queryControllerInfo()
         m_versionQuerySequence = m_can.post_cmd(0x184, 0x01, payload);
 }
 
+// 分发设备应答和主动上报，将有效反馈同步到各业务页面。
 void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
 {
+    // 0x7F0 是控制器 OTA 专用应答，交给升级状态机处理。
     if (id == 0x7F0 && m_controllerOtaSession) {
         m_controllerOtaSession->receive(id, QByteArray(reinterpret_cast<const char *>(data.data()), 8));
         return;
     }
+    // 0x142 命令应答：Data0 为原序号、Data1 为命令、Data2 为结果码。
     if (id == 0x142 && data[1] == 0x04) {
         if (m_permissionSequence != data[0]) return;
         m_permissionSequence = -1;
@@ -1081,7 +1111,7 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
             spdlog::info("Controller permission accepted: seq={}", data[0]);
         } else {
             spdlog::warn("Controller permission rejected: seq={} result=0x{:02X}", data[0], data[2]);
-            showSaveResult(this, "权限设置", QString("设置失败，结果码：0x%1").arg(data[2], 2, 16, QLatin1Char('0')));
+            showSaveResult(this, Language::text("权限设置"), Language::text("设置失败，结果码：0x%1").arg(data[2], 2, 16, QLatin1Char('0')));
         }
         return;
     }
@@ -1156,6 +1186,8 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
     }
 
     // 主控主动上报
+    // 心跳 Data1：整机状态；Data2～3：车速；Data4～5：负压。
+    // 车速和负压按小端读取，缩放单位分别为 0.01 km/h 和 0.01 kPa。
     if (id == 0x1C3 && data[0] == 0x80) {
         if (m_controllerHeartbeatLost) {
             m_controllerHeartbeatLost = false;
@@ -1178,13 +1210,14 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
         const qint16 pressureRaw =
             qFromLittleEndian<qint16>(data.data() + 4);
 
+        // Data7 低三位为本周期有效测速源；没有有效源时车速显示为未知。
         const quint8 effectiveSources = data[7] & 0x07;
         const bool speedValid =
             speedRaw >= 0 && speedRaw <= 2000 && effectiveSources != 0;
         m_controllerSpeedKmh = speedValid ? speedRaw / 100.0 : -1.0;
         if (m_controllerOtaSession && m_controllerOtaSession->active() &&
             (machineState == 1 || machineState == 3 || (speedValid && m_controllerSpeedKmh > 0))) {
-            m_controllerOtaSession->stop("检测到车辆运动或作业，固件传输已中止，请停机后检查设备状态。");
+            m_controllerOtaSession->stop(Language::text("检测到车辆运动或作业，固件传输已中止，请停机后检查设备状态。"));
         }
         m_content->setControllerMotion(speedValid ? m_controllerSpeedKmh : 0.0, machineState == 1);
         updateSettingsAccess();
@@ -1202,7 +1235,7 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
         // bit0：种箱总预警；bit1~7：肥箱预警。
         // 这是预警状态，不能当作剩余粒数或空箱。
         const bool seedLow = (data[6] & 0x01) != 0;
-        m_infoPage->setRemainingStatus(seedLow ? "不足" : "正常", seedLow);
+        m_infoPage->setRemainingStatus(seedLow ? Language::text("不足") : Language::text("正常"), seedLow);
         const quint8 fertilizerWarnings = data[6] >> 1;
         m_infoPage->setFertilizerWarning(fertilizerWarnings);
 
@@ -1226,6 +1259,7 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
 
         // Data7 保留，忽略。
     }
+    // Data1～3 为在线位图，Data4～6 为正转位图；低位对应较小行号。
     else if (id == 0x1C4 && data[0] == 0x93) {
         const quint32 onlineMask =
             quint32(data[1])
@@ -1246,6 +1280,7 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
 
         }
     } 
+    // Data1～3 为各行种箱不足位图。
     else if (id == 0x1C4 && data[0] == 0x94) {
         const quint32 lowSeedMask =
             quint32(data[1])
@@ -1257,6 +1292,8 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
             m_content->setMotorSeedLow(i, insufficient);
         }
     }
+    // Data1 行号、Data2 严重级别、Data3 事件、Data4～5 故障码；
+    // Data6 是事件参数，Data7 是序号；故障码按小端读取。
     else if (id == 0x0C1 && data[0] == 0x81) {
         const quint8 row = data[1];
         const quint8 severity = data[2];
@@ -1286,6 +1323,7 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
 
 }
 
+// 将已应用的播种参数同步到主界面、充种页和轨迹。
 void MainWindow::applyParameters(int widthCm, int rowCount, int spacingTenthsCm, int holes)
 {
     updateWorkStatistics(); // 参数切换前的距离仍按旧宽幅结算。
@@ -1306,10 +1344,11 @@ void MainWindow::applyParameters(int widthCm, int rowCount, int spacingTenthsCm,
                               m_appliedSpacingTenthsCm / 1000.0), 'f', 0));
 }
 
+// 停车条件满足时发送参数保存请求，等待匹配的主控应答。
 void MainWindow::saveParameters(int widthCm, int rowCount, int spacingTenthsCm, int holes)
 {
     if (m_controllerSpeedKmh > 0.0) {
-        showSaveResult(this, "参数设置", "请停车后保存参数");
+        showSaveResult(this, Language::text("参数设置"), Language::text("请停车后保存参数"));
         return;
     }
     // Data2~3株距(0.1cm)，Data4~5种盘穴数，Data6行数，Data7保留；小端。
@@ -1320,7 +1359,7 @@ void MainWindow::saveParameters(int widthCm, int rowCount, int spacingTenthsCm, 
     };
     const int sequence = m_can.post_cmd(0x183, 0x21, payload);
     if (sequence < 0) {
-        showSaveResult(this, "保存失败", "CAN通道未打开");
+        showSaveResult(this, Language::text("保存失败"), Language::text("CAN通道未打开"));
         return;
     }
     // 重复点击保存时，只处理最后一次保存的应答；未收到应答不写INI。
@@ -1329,31 +1368,33 @@ void MainWindow::saveParameters(int widthCm, int rowCount, int spacingTenthsCm, 
     m_pendingParameters = {widthCm, rowCount, spacingTenthsCm, holes};
 }
 
+// 处理测速源设置结果，成功后才应用所选状态。
 void MainWindow::handleSpeedSourceResult(int result)
 {
     if (result == 0) {
         m_speedPage->setSourceMask(m_pendingSpeedSources);
         return;
     }
-    showSaveResult(this, "测速源", result == -1
-        ? QString("主控应答超时，请重新选择")
-        : QString("结果码：0x%1").arg(result, 2, 16, QLatin1Char('0')));
+    showSaveResult(this, Language::text("测速源"), result == -1
+        ? Language::text("主控应答超时，请重新选择")
+        : Language::text("结果码：0x%1").arg(result, 2, 16, QLatin1Char('0')));
 }
 
+// 处理参数保存应答；成功后更新页面和本地配置。
 void MainWindow::handleParameterSaveResult(int result)
 {
     if (result != 0) {
         QString reason;
         switch (result) {
-        case 1: reason = "参数非法"; break;
-        case 2: reason = "当前状态不允许"; break;
-        case 3: reason = "权限不足"; break;
-        case 4: reason = "系统忙"; break;
-        case 5: reason = "硬件故障"; break;
-        case 0xFF: reason = "主控不支持此指令"; break;
-        default: reason = QString("未知结果：%1").arg(result); break;
+        case 1: reason = Language::text("参数非法"); break;
+        case 2: reason = Language::text("当前状态不允许"); break;
+        case 3: reason = Language::text("权限不足"); break;
+        case 4: reason = Language::text("系统忙"); break;
+        case 5: reason = Language::text("硬件故障"); break;
+        case 0xFF: reason = Language::text("主控不支持此指令"); break;
+        default: reason = Language::text("未知结果：%1").arg(result); break;
         }
-        showSaveResult(this, "保存失败", reason);
+        showSaveResult(this, Language::text("保存失败"), reason);
         return;
     }
 
@@ -1366,9 +1407,9 @@ void MainWindow::handleParameterSaveResult(int result)
         m_profile->set_int("seeding", "spacingTenthsCm", parameters.spacingTenthsCm);
         m_profile->set_int("seeding", "holesPerRotation", parameters.holes);
         if (!m_profile->save(m_configFilePath.toStdString())) {
-            showSaveResult(this, "保存失败", "未能保存到本机");
+            showSaveResult(this, Language::text("保存失败"), Language::text("未能保存到本机"));
             return;
         }
     }
-    showSaveResult(this, "保存成功", "参数已保存");
+    showSaveResult(this, Language::text("保存成功"), Language::text("参数已保存"));
 }

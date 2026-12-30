@@ -1,3 +1,4 @@
+# 说明：按定时计划触发 DNS 检查。
 [Unit]
 Description=Periodically check DNS for Electric Seeding updates
 

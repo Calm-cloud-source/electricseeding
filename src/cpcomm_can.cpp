@@ -1,3 +1,4 @@
+// 模块说明：通过厂商 CPComm 接口收发 CAN 帧，并复用公共 CAN 处理逻辑。
 #include "cpcomm_can.h"
 
 #include "datalink/CPV3DataLink.h"
@@ -15,6 +16,7 @@ cpcomm_can::~cpcomm_can() {
     close();
 }
 
+// 初始化厂商 CAN 通道，并启动继承的公共收发线程。
 bool cpcomm_can::open(const char* ifname) {
     if (protocol_) return protocol_->isReady();
     // 保持原调用方式：can0 使用设备 CAN1，can1 使用 CAN2。
@@ -70,6 +72,7 @@ bool cpcomm_can::open(const char* ifname) {
     }
 }
 
+// 停止收发并释放厂商 CAN 通道。
 void cpcomm_can::close() {
     // 先发完队列并停止 APP 收发线程，再断开 SDK；disconnect 会停止 SDK 回调线程。
     socket_can::close();
@@ -81,6 +84,7 @@ void cpcomm_can::close() {
     std::queue<received_frame>().swap(received_frames_);
 }
 
+// 将 CAN 帧交给厂商接口发送。
 bool cpcomm_can::send(uint32_t id, const uint8_t data[8], uint8_t dlc) {
     if (!protocol_ || !protocol_->isReady()) return false;
     try {
@@ -94,6 +98,7 @@ bool cpcomm_can::send(uint32_t id, const uint8_t data[8], uint8_t dlc) {
     }
 }
 
+// 从厂商接口读取一帧 CAN 数据。
 bool cpcomm_can::recv(uint32_t& id, uint8_t data[8]) {
     std::unique_lock<std::mutex> lock(receive_mutex_);
     // 与 SocketCAN 相同，最多等100ms，供公共接收逻辑检查应答超时和退出。

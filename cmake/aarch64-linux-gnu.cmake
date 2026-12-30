@@ -1,3 +1,4 @@
+# 说明：ARM64 Linux 交叉编译器与目标系统查找路径配置。
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR aarch64)
 

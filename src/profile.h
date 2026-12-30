@@ -1,3 +1,4 @@
+// 模块说明：INI 格式的配置读取、类型转换和保存。
 // Profile.h
 #pragma once
 

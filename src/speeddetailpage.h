@@ -1,3 +1,4 @@
+// 模块说明：测速源选择界面及主控应答期间的状态。
 #ifndef SPEEDDETAILPAGE_H
 #define SPEEDDETAILPAGE_H
 

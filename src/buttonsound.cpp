@@ -1,3 +1,4 @@
+// 模块说明：按键音效的事件过滤、音效分类与播放。
 #include "buttonsound.h"
 
 #include <QAbstractButton>
@@ -5,11 +6,13 @@
 
 #include <utility>
 
+// 保存音效播放回调，供按钮事件触发。
 ButtonSoundFeedback::ButtonSoundFeedback(std::function<void(ButtonSoundType)> play, QObject *parent)
     : QObject(parent), m_play(std::move(play))
 {
 }
 
+// 按控件事件和按钮类型触发对应声音，不改变按钮业务动作。
 bool ButtonSoundFeedback::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::Polish) {
@@ -304,12 +307,14 @@ public:
 
 #endif
 
+// 初始化按钮音效播放器。
 ButtonSoundPlayer::ButtonSoundPlayer() : m_impl(new Impl)
 {
 }
 
 ButtonSoundPlayer::~ButtonSoundPlayer() = default;
 
+// 播放指定类别的按键声音。
 void ButtonSoundPlayer::play(ButtonSoundType type)
 {
     m_impl->play(type);

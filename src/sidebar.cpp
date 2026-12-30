@@ -1,3 +1,5 @@
+// 模块说明：主界面侧边导航按钮及选中状态。
+#include "language.h"
 #include "sidebar.h"
 
 #include <QAbstractButton>
@@ -41,6 +43,7 @@ const char *kSidebarSelectedIcons[] = {
 };
 }
 
+// 创建导航按钮并连接对应的页面选择信号。
 Sidebar::Sidebar(QWidget *parent)
     : QWidget(parent),
       m_buttonGroup(new QButtonGroup(this))
@@ -78,8 +81,8 @@ Sidebar::Sidebar(QWidget *parent)
         button->setObjectName(kSidebarButtonNames[i]);
         button->setFixedSize(80, 80);
         button->setCheckable(true);
-        button->setText(kSidebarLabels[i]);
-        button->setAccessibleName(kSidebarLabels[i]);
+        button->setText(Language::text(kSidebarLabels[i]));
+        button->setAccessibleName(Language::text(kSidebarLabels[i]));
         button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         button->setCursor(Qt::PointingHandCursor);
 
@@ -108,15 +111,17 @@ QToolButton *Sidebar::buttonAt(int index) const
     return m_buttons.value(index, nullptr);
 }
 
+// 读取指定导航按钮的名称。
 QString Sidebar::labelAt(int index) const
 {
     if (index < 0 || index >= m_buttons.size()) {
         return QString();
     }
 
-    return kSidebarLabels[index];
+    return Language::text(kSidebarLabels[index]);
 }
 
+// 清除当前导航选中状态。
 void Sidebar::clearSelection()
 {
     QAbstractButton *checkedButton = m_buttonGroup->checkedButton();

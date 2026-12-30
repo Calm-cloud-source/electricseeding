@@ -1,3 +1,5 @@
+// 模块说明：应用程序入口：初始化配置、日志、字体、单实例和主窗口。
+#include "language.h"
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
@@ -32,6 +34,7 @@ namespace {
 const char kAppBuildIdentity[] =
     "electricseeding " APP_VERSION " built=" __DATE__ " " __TIME__;
 
+// 尝试读取升级锁；安装期间启动等待窗口，避免并发运行旧版 APP。
 bool updateInProgress()
 {
 #ifdef Q_OS_LINUX
@@ -143,6 +146,7 @@ QString loadApplicationFonts()
 }
 }
 
+// 处理版本查询及升级锁，再初始化配置、语言和应用界面。
 int main(int argc, char *argv[])
 {
     for (int i = 1; i < argc; ++i) {
@@ -170,6 +174,7 @@ int main(int argc, char *argv[])
 #else
     const QDir configDirectory(QCoreApplication::applicationDirPath());
 #endif
+    Language::initialize(configDirectory.filePath("language.conf"));
     if (!configDirectory.mkpath(".")) {
         spdlog::critical("Unable to create configuration directory: {}", configDirectory.path().toStdString());
         return 1;
@@ -179,7 +184,7 @@ int main(int argc, char *argv[])
     const ApplicationInstance::Result instanceResult = instance.acquire();
     if (instanceResult == ApplicationInstance::AlreadyRunning) return 42;
     if (instanceResult == ApplicationInstance::Error) {
-        QMessageBox::critical(nullptr, "无法启动", "无法访问 APP 运行目录，请检查目录权限。");
+        QMessageBox::critical(nullptr, Language::text("无法启动"), Language::text("无法访问 APP 运行目录，请检查目录权限。"));
         return 1;
     }
 #endif

@@ -1,3 +1,5 @@
+// 模块说明：株距调整与相关播种参数显示。
+#include "language.h"
 #include "plantspacingdetailpage.h"
 
 #include <QFrame>
@@ -35,7 +37,7 @@ QToolButton *makeStepButton(const QString &text, bool checked, QWidget *parent)
     button->setCheckable(true);
     button->setAutoExclusive(true);
     button->setChecked(checked);
-    button->setAccessibleName("调节步长 " + text + " cm");
+    button->setAccessibleName(Language::text("调节步长 ") + text + " cm");
     button->setCursor(Qt::PointingHandCursor);
     button->setStyleSheet(
         "QToolButton {"
@@ -107,7 +109,7 @@ QWidget *makeComparisonCard(const QString &name, const QString &title, const QSt
         QLabel *value = makeLabel("", row, 24,
                                   i == 0 ? kText : kBlue, 450);
         value->setObjectName(i == 0 ? "beforeValue" : "afterValue");
-        value->setAccessibleName(i == 0 ? "调整前" : "调整后");
+        value->setAccessibleName(i == 0 ? Language::text("调整前") : Language::text("调整后"));
         values->addWidget(value, 1);
         if (i == 0) {
             QFrame *separator = new QFrame(row);
@@ -122,6 +124,7 @@ QWidget *makeComparisonCard(const QString &name, const QString &title, const QSt
 
 } // namespace
 
+// 创建株距调节控件与参数展示。
 PlantSpacingDetailPage::PlantSpacingDetailPage(QWidget *parent)
     : QWidget(parent)
 {
@@ -145,7 +148,7 @@ PlantSpacingDetailPage::PlantSpacingDetailPage(QWidget *parent)
     QHBoxLayout *titleLayout = new QHBoxLayout(titleBar);
     titleLayout->setContentsMargins(16, 12, 16, 12);
     titleLayout->setSpacing(10);
-    QLabel *title = makeLabel("株距", titleBar, 20, "#FFFFFF", 520);
+    QLabel *title = makeLabel(Language::text("株距"), titleBar, 20, "#FFFFFF", 520);
     title->setFixedSize(80, 28);
     titleLayout->addWidget(title);
     titleLayout->addStretch();
@@ -187,7 +190,7 @@ PlantSpacingDetailPage::PlantSpacingDetailPage(QWidget *parent)
     overview->setSpacing(6);
     QHBoxLayout *targetHeader = new QHBoxLayout;
     targetHeader->setSpacing(4);
-    targetHeader->addWidget(makeLabel("目标株距", targetCard, 14, "#666666"));
+    targetHeader->addWidget(makeLabel(Language::text("目标株距"), targetCard, 14, "#666666"));
     targetHeader->addWidget(makeLabel("(cm)", targetCard, 12, kMutedText));
     targetHeader->addStretch();
     targetHeader->addWidget(makeLabel("0.1~6553.5", targetCard, 12, "#777777"));
@@ -263,8 +266,8 @@ PlantSpacingDetailPage::PlantSpacingDetailPage(QWidget *parent)
     QVBoxLayout *comparison = new QVBoxLayout;
     comparison->setSpacing(8);
 
-    m_densityCard = makeComparisonCard("theoreticalDensityCard", "理论株数", "(粒/ha)", contentArea);
-    m_singleRowCard = makeComparisonCard("singleRowCountCard", "单行100米", "(粒)", contentArea);
+    m_densityCard = makeComparisonCard("theoreticalDensityCard", Language::text("理论株数"), Language::text("(粒/ha)"), contentArea);
+    m_singleRowCard = makeComparisonCard("singleRowCountCard", Language::text("单行100米"), Language::text("(粒)"), contentArea);
     comparison->addWidget(m_densityCard);
     comparison->addWidget(m_singleRowCard);
     contentLayout->addLayout(comparison);
@@ -284,6 +287,7 @@ int PlantSpacingDetailPage::plantSpacingTenthsCm() const
     return m_spacingTenthsCm;
 }
 
+// 同步已应用的株距和行距。
 void PlantSpacingDetailPage::setParameters(int spacingTenthsCm, double rowSpacingCm)
 {
     const int spacing = qBound(1, spacingTenthsCm, 65535);
@@ -301,6 +305,7 @@ void PlantSpacingDetailPage::setParameters(int spacingTenthsCm, double rowSpacin
     updateValues();
 }
 
+// 根据车辆是否停车更新可调整状态。
 void PlantSpacingDetailPage::setVehicleStopped(bool stopped)
 {
     if (m_vehicleStopped == stopped) return;
@@ -308,12 +313,13 @@ void PlantSpacingDetailPage::setVehicleStopped(bool stopped)
     updateValues();
 }
 
+// 刷新当前株距及由它计算的显示值。
 void PlantSpacingDetailPage::updateValues()
 {
     m_targetSpacing->setText(QString::number(m_spacingTenthsCm / 10.0, 'f', 1));
     const int difference = m_spacingTenthsCm - m_previousSpacingTenthsCm;
     m_lastChange->setText((difference > 0 ? "+" : "") + QString::number(difference / 10.0, 'f', 1));
-    m_lastChange->setAccessibleName("上次变化 " + m_lastChange->text() + " cm");
+    m_lastChange->setAccessibleName(Language::text("上次变化 ") + m_lastChange->text() + " cm");
     findChild<QToolButton *>("decreasePlantSpacingButton")->setEnabled(m_vehicleStopped && m_spacingTenthsCm > 1);
     findChild<QToolButton *>("increasePlantSpacingButton")->setEnabled(m_vehicleStopped && m_spacingTenthsCm < 65535);
     const QLocale numbers(QLocale::English, QLocale::UnitedStates);

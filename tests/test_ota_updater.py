@@ -1,3 +1,4 @@
+# 说明：检查升级包签名、权限、安装及自动启动流程。
 import importlib.util
 import fcntl
 import io

@@ -1,3 +1,5 @@
+// 模块说明：测速源选择界面及主控应答期间的状态。
+#include "language.h"
 #include "speeddetailpage.h"
 
 #include <QVBoxLayout>
@@ -28,6 +30,7 @@ protected:
 
 } // namespace
 
+// 创建地轮、雷达和 RTK 测速源选择控件。
 SpeedDetailPage::SpeedDetailPage(QWidget *parent)
     : QWidget(parent)
 {
@@ -54,7 +57,7 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
     titleLayout->setContentsMargins(16, 12, 16, 12);
     titleLayout->setSpacing(10);
 
-    QLabel *title = new QLabel("测速", titleBar);
+    QLabel *title = new QLabel(Language::text("测速"), titleBar);
     title->setObjectName("title");
     title->setFixedSize(80, 28);
     title->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -104,16 +107,17 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
     contentLayout->setContentsMargins(12, 12, 12, 12);
     contentLayout->setSpacing(12);
 
-    const QString names[] = {"地轮", "雷达", "RTK"};
+    const QString names[] = {Language::text("地轮"), Language::text("雷达"), "RTK"};
     const QString objectNames[] = {"wheelSpeedSource", "radarSpeedSource", "rtkSpeedSource"};
-    const QString descriptions[] = {"轮速编码器测速", "地速雷达测速", "卫星 RTK 测速"};
+    const QString descriptions[] = {Language::text("轮速编码器测速"), Language::text("地速雷达测速"), Language::text("卫星 RTK 测速")};
     for (int i = 0; i < 3; ++i) {
         QCheckBox *source = new SpeedSourceCheckBox(contentArea);
         source->setObjectName(objectNames[i]);
         source->setFixedSize(236, 108);
         source->setChecked(i == 2);
         source->setAccessibleDescription(descriptions[i]);
-        source->setAccessibleName(names[i] + "测速源");
+        source->setAccessibleName(Language::englishFlag() ? names[i] + " speed source"
+                                                        : names[i] + Language::text("测速源"));
         source->setCursor(Qt::PointingHandCursor);
         source->setStyleSheet(
             "QCheckBox {"
@@ -178,7 +182,7 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
             emit sourcesChangeRequested(sourceMask() ^ (1u << i));
         });
     }
-    m_pendingLabel = new QLabel("正在等待主控应答…", contentArea);
+    m_pendingLabel = new QLabel(Language::text("正在等待主控应答…"), contentArea);
     m_pendingLabel->setObjectName("speedSourcePendingLabel");
     m_pendingLabel->setStyleSheet("color: #52778F; font-family: MiSans; font-size: 14px;");
     m_pendingLabel->setAlignment(Qt::AlignCenter);
@@ -193,6 +197,7 @@ SpeedDetailPage::SpeedDetailPage(QWidget *parent)
     contentScrollArea->viewport()->setAutoFillBackground(false);
 }
 
+// 将当前选择组合为测速源位图。
 quint8 SpeedDetailPage::sourceMask() const
 {
     quint8 mask = 0;
@@ -202,12 +207,14 @@ quint8 SpeedDetailPage::sourceMask() const
     return mask;
 }
 
+// 根据已确认的测速源位图更新选中状态。
 void SpeedDetailPage::setSourceMask(quint8 mask)
 {
     for (int i = 0; i < m_sources.size(); ++i)
         m_sources[i]->setChecked((mask & (1u << i)) != 0);
 }
 
+// 显示或隐藏等待主控应答的提示。
 void SpeedDetailPage::setRequestPending(bool pending)
 {
     m_pendingLabel->setVisible(pending);

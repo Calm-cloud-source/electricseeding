@@ -1,3 +1,4 @@
+// 模块说明：播种轨迹颜色规则的编辑卡片。
 #ifndef RULECARD_H
 #define RULECARD_H
 

@@ -1,3 +1,5 @@
+// 模块说明：充种操作、行状态及计时进度界面。
+#include "language.h"
 #include "seedfilldetailpage.h"
 
 #include <QVBoxLayout>
@@ -9,6 +11,7 @@
 #include <QTimer>
 #include <QToolButton>
 
+// 创建充种操作、单行状态和进度显示。
 SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
     : QWidget(parent), m_motorOnline(18, -1), m_rowCount(18)
 {
@@ -34,7 +37,7 @@ SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
     titleLayout->setContentsMargins(16, 12, 16, 12);
     titleLayout->setSpacing(10);
 
-    QLabel *title = new QLabel("充种", titleBar);
+    QLabel *title = new QLabel(Language::text("充种"), titleBar);
     title->setObjectName("title");
     title->setFixedSize(80, 28);
     title->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -89,8 +92,8 @@ SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
     QToolButton *fillButton = new QToolButton(contentArea);
     fillButton->setObjectName("startSeedFillButton");
     fillButton->setFixedSize(236, 56);
-    fillButton->setText("一键充种");
-    fillButton->setAccessibleName("一键充种");
+    fillButton->setText(Language::text("一键充种"));
+    fillButton->setAccessibleName(Language::text("一键充种"));
     fillButton->setCursor(Qt::PointingHandCursor);
     fillButton->setStyleSheet(
         "QToolButton {"
@@ -164,7 +167,7 @@ SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
     m_clearButton = new QToolButton(contentArea);
     m_clearButton->setObjectName("clearSeedButton");
     m_clearButton->setFixedSize(236, 56);
-    m_clearButton->setText("一键清种");
+    m_clearButton->setText(Language::text("一键清种"));
     m_clearButton->setCursor(Qt::PointingHandCursor);
     m_clearButton->setStyleSheet(fillButton->styleSheet());
     connect(fillButton, &QToolButton::clicked, this, [this] {
@@ -195,7 +198,7 @@ SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
 
         QHBoxLayout *valueRow = new QHBoxLayout;
         valueRow->setSpacing(8);
-        QLabel *name = new QLabel(QString("电机%1").arg(i), card);
+        QLabel *name = new QLabel(Language::text("电机%1").arg(i), card);
         name->setStyleSheet(
             "background: transparent; border: none; color: #111111;"
             "font-family: MiSans; font-size: 16px; font-weight: 450;"
@@ -203,7 +206,7 @@ SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
         valueRow->addWidget(name);
         valueRow->addStretch();
 
-        QLabel *status = new QLabel("等待上报", card);
+        QLabel *status = new QLabel(Language::text("等待上报"), card);
         status->setObjectName(QString("motorFillStatus%1").arg(i));
         status->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         status->setStyleSheet("background: transparent; border: none; color: #2E89C9;"
@@ -224,54 +227,61 @@ SeedFillDetailPage::SeedFillDetailPage(QWidget *parent)
     contentScrollArea->viewport()->setAutoFillBackground(false);
 }
 
+// 清除已失效的行状态反馈。
 void SeedFillDetailPage::resetFeedback()
 {
     m_motorOnline.fill(-1);
     m_machineState = -1;
-    for (QLabel *label : m_statusLabels) label->setText("等待上报");
+    for (QLabel *label : m_statusLabels) label->setText(Language::text("等待上报"));
     updateFillControls();
 }
 
+// 生成当前配置行数对应的电机位图。
 quint32 SeedFillDetailPage::configuredMotorMask() const
 {
     return (1u << m_rowCount) - 1u;
 }
 
+// 根据当前设备状态刷新充种操作控件。
 void SeedFillDetailPage::updateFillControls()
 {
     const bool charging = m_machineState == 3;
     m_fillButton->setText(m_fillProgressOverlay->isHidden()
-                              ? (charging ? "充种中" : "一键充种") : QString());
+                              ? (charging ? Language::text("充种中") : Language::text("一键充种")) : QString());
 }
 
+// 启动固定 5 秒的界面计时进度，不代表设备实际完成反馈。
+// 该进度只反映界面固定计时，不能作为主控已完成充种的证明。
 void SeedFillDetailPage::startFillProgress()
 {
     m_fillProgressDismissTimer->stop();
     m_fillProgressElapsed.start();
     m_fillProgressBar->setValue(0);
-    m_fillProgressTitle->setText("充种计时中");
+    m_fillProgressTitle->setText(Language::text("充种计时中"));
     m_fillProgressDetail->setText("0%");
-    m_fillButton->setAccessibleDescription("充种计时中，0%");
+    m_fillButton->setAccessibleDescription(Language::text("充种计时中，0%"));
     m_fillProgressOverlay->show();
     updateFillControls();
     m_fillProgressTimer->start();
 }
 
+// 按计时更新进度；结束文字明确标识为 5 秒计时结果。
 void SeedFillDetailPage::updateFillProgress()
 {
     const int elapsedMs = int(qBound<qint64>(0, m_fillProgressElapsed.elapsed(), 5000));
     m_fillProgressBar->setValue(elapsedMs);
     m_fillProgressDetail->setText(QString::number(elapsedMs / 50) + "%");
-    m_fillButton->setAccessibleDescription("充种计时中，" + m_fillProgressDetail->text());
+    m_fillButton->setAccessibleDescription(Language::text("充种计时中，") + m_fillProgressDetail->text());
     if (elapsedMs < 5000) return;
 
     m_fillProgressTimer->stop();
-    m_fillProgressTitle->setText("充种完成");
-    m_fillProgressDetail->setText("5秒计时");
-    m_fillButton->setAccessibleDescription("充种完成，5秒计时结果");
+    m_fillProgressTitle->setText(Language::text("充种完成"));
+    m_fillProgressDetail->setText(Language::text("5秒计时"));
+    m_fillButton->setAccessibleDescription(Language::text("充种完成，5秒计时结果"));
     m_fillProgressDismissTimer->start(4000);
 }
 
+// 隐藏已经结束的充种进度提示。
 void SeedFillDetailPage::hideFillProgress()
 {
     m_fillProgressTimer->stop();
@@ -281,6 +291,7 @@ void SeedFillDetailPage::hideFillProgress()
     updateFillControls();
 }
 
+// 根据配置行数调整显示和目标位图。
 void SeedFillDetailPage::setRowCount(int rowCount)
 {
     const int previous = m_rowCount;
@@ -289,28 +300,31 @@ void SeedFillDetailPage::setRowCount(int rowCount)
         m_cards[row]->setVisible(row < m_rowCount);
         if (row >= m_rowCount || row >= previous) {
             m_motorOnline[row] = -1;
-            m_statusLabels[row]->setText("等待上报");
+            m_statusLabels[row]->setText(Language::text("等待上报"));
         }
     }
     updateFillControls();
 }
 
+// 调整指定电机行在页面中的可见性。
 void SeedFillDetailPage::setMotorVisible(int motorIndex, bool visible)
 {
     if (motorIndex < 0 || motorIndex >= m_cards.size()) return;
     m_cards[motorIndex]->setVisible(visible);
 }
 
+// 同步指定行的在线与方向反馈。
 void SeedFillDetailPage::setMotorStatus(int motorIndex, bool online, bool forward)
 {
     if (motorIndex < 0 || motorIndex >= m_rowCount) return;
-    const QString text = !online ? "离线" : forward ? "正转" : "反转或停止";
+    const QString text = !online ? Language::text("离线") : forward ? Language::text("正转") : Language::text("反转或停止");
     if (m_motorOnline[motorIndex] == int(online) && m_statusLabels[motorIndex]->text() == text) return;
     m_motorOnline[motorIndex] = int(online);
     m_statusLabels[motorIndex]->setText(text);
     updateFillControls();
 }
 
+// 根据主控整机状态刷新充种操作条件。
 void SeedFillDetailPage::setMachineState(int state)
 {
     const int value = state >= 0 && state <= 5 ? state : -1;

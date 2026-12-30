@@ -1,3 +1,4 @@
+// 说明：检查测速源页面选择和应答期间的行为。
 #include "../../src/speeddetailpage.h"
 
 #include <QApplication>

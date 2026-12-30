@@ -1,3 +1,4 @@
+# 模块说明：为 APP 提供整机状态、电机状态和命令应答的 CAN 联调模拟器。
 """YISU CAN 联调窗口：Windows PCAN / Linux SocketCAN。"""
 
 import struct
@@ -18,6 +19,7 @@ DEFAULT_PARAMETERS = (200, 24, 8)  # 株距0.1cm、每转穴数、行数。
 CONTROLLER_VERSION = (1, 3, 5, 1)  # 主版本、次版本、构建号、协议版本。
 MAX_LOG_LINES = 1000
 
+# 单行电机的模拟状态；这些值用于生成测试报文，不代表真实设备。
 @dataclass
 class Motor:
     rpm: int = 0
@@ -44,11 +46,13 @@ class SimulatedController:
         self.total_seeds = 0
         self.seed_phase = 0.0
 
+    # 更新模拟播种参数；株距变化时重置落种周期。
     def set_parameters(self, parameters):
         if parameters[0] != self.parameters[0]:
             self.seed_phase = 0.0
         self.parameters = parameters
 
+    # 设置选中电机的堵塞和种箱状态，堵塞变化时生成事件。
     def set_motor_warnings(self, indices, blocked, seed_low):
         for index in indices:
             motor = self.motors[index]
@@ -58,11 +62,13 @@ class SimulatedController:
             motor.blocked = blocked
             motor.seed_low = seed_low
 
+    # 按协议生成带事件序号的模拟故障或播种事件。
     def queue_event(self, row, severity, code, cleared=False, parameter=0):
         self.event_sequence = (self.event_sequence + 1) & 0xFF
         data = bytes([0x81, row, severity, int(cleared)]) + struct.pack("<H", code)
         self.fault_events.append((0x0C1, data + bytes([parameter, self.event_sequence])))
 
+    # 把模拟速度、有效测速源和种箱预警写入整机心跳。
     def heartbeat_frame(self, data):
         frame = bytearray(data)
         frame[2:4] = struct.pack("<h", self.speed_raw) if self.effective_sources else bytes.fromhex("00 80")
@@ -71,6 +77,7 @@ class SimulatedController:
         frame[6] = (frame[6] & 0xFE) | int(seed_low)
         return bytes(frame)
 
+    # 按有效速度、株距和运行行数累计模拟下种量。
     def advance_seeding(self, dt, machine_state):
         if not math.isfinite(dt) or dt <= 0 or machine_state != 1 or not self.effective_sources or self.speed_raw <= 0:
             return
@@ -84,11 +91,13 @@ class SimulatedController:
         # 0xFFFFFFFF保留给无效值；达到最大有效值后饱和，不回绕成0。
         self.total_seeds = min(0xFFFFFFFE, self.total_seeds + count * active)
 
+    # 生成整机累计下种量报文；没有在线行时返回无效标记。
     def total_seed_frame(self):
         valid = any(m.online for m in self.motors[:self.parameters[2]])
         count = self.total_seeds if valid else 0xFFFFFFFF
         return bytes([0x82]) + struct.pack("<I", count) + bytes(3)
 
+    # 生成分组转速、在线方向、种箱位图以及待发送事件。
     def motor_frames(self):
         rows = self.parameters[2]
         speeds = [motor.rpm if i < rows and motor.online else 0xFF
@@ -106,6 +115,7 @@ class SimulatedController:
         # 成功发送后由report_motors移除事件，发送失败时保留待重发。
         return frames
 
+    # 处理支持的参数、权限、测速源和设备信息命令并生成应答。
     def reply(self, can_id, data):
         seq, cmd = data[:2]
         result = 0
@@ -152,6 +162,7 @@ class SimulatedController:
         return bytes([seq, cmd, result]) + payload
 
 
+# 图形操作界面：编辑模拟状态、连接 CAN 接口并显示收发日志。
 class SimulatorWindow:
     def __init__(self, root):
         import tkinter as tk
@@ -327,6 +338,7 @@ class SimulatorWindow:
             variable.trace_add("write", self.update_version)
         root.protocol("WM_DELETE_WINDOW", self.close)
 
+    # 将模拟电机状态刷新到表格。
     def refresh_motors(self):
         rows = self.controller.parameters[2]
         for item in self.motor_table.get_children():
@@ -342,16 +354,19 @@ class SimulatorWindow:
             else:
                 self.motor_table.insert("", "end", iid=str(i), values=values, tags=tags)
 
+    # 刷新当前选中的电机行提示。
     def select_motor(self, event=None):
         selected = self.motor_table.selection()
         self.selected_rows.set("已选 " + "、".join(selected) + " 行" if selected else "未选择电机")
 
+    # 取得选中行下标；未选择时提示用户。
     def selected_motors(self):
         indices = [int(item) - 1 for item in self.motor_table.selection()]
         if not indices:
             self.messagebox.showinfo("选择电机", "请先在表格中选择要操作的行", parent=self.root)
         return indices
 
+    # 处理表格单元格操作，转速使用数字编辑框，其余状态切换。
     def edit_motor_cell(self, event):
         from tkinter import ttk
         if self.motor_editor is not None:
@@ -379,6 +394,7 @@ class SimulatorWindow:
         editor.selection_range(0, "end")
         return "break"
 
+    # 校验并提交转速输入，取消或输入无效时保留原值。
     def finish_motor_edit(self, event=None, cancel=False):
         if self.motor_editor is None:
             return
@@ -397,6 +413,7 @@ class SimulatorWindow:
             return
         self.set_motor_field(index, "rpm", rpm)
 
+    # 更新选中行的模拟字段，并在修改前结算累计播种量。
     def set_motor_field(self, index, field, value):
         self.settle_seeding()
         motor = self.controller.motors[index]
@@ -408,12 +425,14 @@ class SimulatorWindow:
             setattr(motor, field, value)
         self.finish_action(f"第{index + 1}行 {field} 已更新为 {value}")
 
+    # 刷新表格、日志和上报提示。
     def finish_action(self, text):
         self.refresh_motors()
         self.append_log([text])
         result = "下一周期上报" if self.can is not None and self.periodic_heartbeat.get() else "等待开启持续上报或点击上报一次"
         self.last_action.set(f"{text}；{result}")
 
+    # 为选中行生成一次漏播或多播事件。
     def inject_seeding_event(self, multiple):
         indices = self.selected_motors()
         if not indices:
@@ -432,6 +451,7 @@ class SimulatorWindow:
         name = "多播" if multiple else "漏播"
         self.finish_action(f"第{'、'.join(str(i + 1) for i in indices)}行：{name}事件一次，数值{parameter}")
 
+    # 立即上报心跳、电机状态及累计下种量。
     def report_status(self):
         self.settle_seeding()
         if self.can is None:
@@ -448,12 +468,14 @@ class SimulatorWindow:
             self.messagebox.showerror("上报失败", str(error), parent=self.root)
             return False
 
+    # 发送电机报文；事件发送成功后从待发列表移除。
     def report_motors(self, log=True):
         events = len(self.controller.fault_events)
         for can_id, data in self.controller.motor_frames():
             self.transmit(can_id, data, log=log or can_id == 0x0C1)
         del self.controller.fault_events[:events]
 
+    # 校验界面输入并更新模拟整机心跳数据。
     def update_machine(self, *_):
         try:
             state = self.machine_states.index(self.machine_state.get())
@@ -471,6 +493,7 @@ class SimulatorWindow:
         self.heartbeat_base = bytes([0x80, state, 0, 0]) + struct.pack("<h", round(pressure * 100)) + bytes([warnings, 0])
         self.last_action.set("整机反馈已更新，下一周期上报")
 
+    # 按经过时间结算模拟下种数量，并刷新理论间隔提示。
     def settle_seeding(self):
         now = time.monotonic()
         if self.can is not None:
@@ -484,10 +507,12 @@ class SimulatorWindow:
         if self.seed_summary.get() != text:
             self.seed_summary.set(text)
 
+    # 发送整机累计下种量报文。
     def report_total(self, log=True):
         self.transmit(0x1C3, self.controller.total_seed_frame(), log=log)
         self.last_total_report = time.monotonic()
 
+    # 启停周期上报定时器。
     def set_periodic_heartbeat(self):
         if self.heartbeat_after_id is not None:
             self.root.after_cancel(self.heartbeat_after_id)
@@ -495,9 +520,11 @@ class SimulatorWindow:
         if self.periodic_heartbeat.get() and self.can is not None:
             self.send_heartbeat()
 
+    # 发送一帧模拟整机心跳。
     def report_heartbeat(self, log=True):
         self.transmit(0x1C3, self.controller.heartbeat_frame(self.heartbeat_base), log=log)
 
+    # 周期上报心跳和电机状态，并按间隔上报累计下种量。
     def send_heartbeat(self):
         self.heartbeat_after_id = None
         if not self.periodic_heartbeat.get() or self.can is None:
@@ -514,6 +541,7 @@ class SimulatorWindow:
             return
         self.heartbeat_after_id = self.root.after(200, self.send_heartbeat)
 
+    # 显示 APP 最近设置的权限、测速源和单行系数。
     def refresh_parameters(self):
         sources = "、".join(name for bit, name in ((1, "轮速"), (2, "雷达"), (4, "RTK"))
                            if self.controller.speed_sources & bit) or "未选择"
@@ -521,6 +549,7 @@ class SimulatorWindow:
         coefficients = "，".join(f"{row}行 {value:+d}%" for row, value in sorted(self.controller.row_coefficients.items())) or "未设置"
         self.received_settings.set(f"APP设置回显：权限 {role}；测速源 {sources}；单行系数 {coefficients}")
 
+    # 校验界面输入的模拟控制器版本。
     def update_version(self, *_):
         try:
             values = tuple(int(variable.get()) for variable in self.parameter_vars[3:])
@@ -532,6 +561,7 @@ class SimulatorWindow:
         self.controller.version = values
         self.last_action.set("模拟版本已更新，下次APP查询时返回新版本")
 
+    # 连接或断开所选 CAN 接口，连接后启动接收和周期上报。
     def toggle_connection(self):
         if self.can is not None:
             self.disconnect()
@@ -555,6 +585,7 @@ class SimulatorWindow:
         self.periodic_heartbeat.set(True)
         self.set_periodic_heartbeat()
 
+    # 停止计时任务并释放 CAN 连接。
     def disconnect(self):
         self.settle_seeding()
         self.periodic_heartbeat.set(False)
@@ -573,14 +604,17 @@ class SimulatorWindow:
         self.status.set("未连接")
         self.append_log(["已断开连接"])
 
+    # 发送标准 CAN 帧，并按需要记录日志。
     def transmit(self, can_id, data, log=True):
         self.can.send(canlib.Message(arbitration_id=can_id, is_extended_id=False, data=data), timeout=0)
         if log:
             self.log_frame("TX", can_id, data)
 
+    # 以时间、方向、CAN ID 和十六进制数据记录报文。
     def log_frame(self, direction, can_id, data):
         self.append_log([f"{time.strftime('%H:%M:%S')} {direction} 0x{can_id:03X}  {data.hex(' ').upper()}"])
 
+    # 非阻塞接收有限数量的报文，避免长时间占用界面线程。
     def receive_ready(self):
         """非阻塞收包；每轮最多处理32帧，让Windows和Linux的界面都能及时响应。"""
         self.receive_after_id = None
@@ -602,6 +636,7 @@ class SimulatorWindow:
             return
         self.receive_after_id = self.root.after(10, self.receive_ready)
 
+    # 处理 APP 发来的标准帧，并按模拟协议发送应答。
     def handle_frame(self, can_id, data):
         self.settle_seeding()
         self.log_frame("RX", can_id, data)
@@ -643,6 +678,7 @@ class SimulatorWindow:
                 self.finish_motor_edit(cancel=True)
             self.refresh_motors()
 
+    # 追加日志并限制保留的行数。
     def append_log(self, lines):
         self.log.configure(state="normal")
         self.log.insert("end", "\n".join(lines) + "\n")
@@ -652,16 +688,19 @@ class SimulatorWindow:
         self.log.see("end")
         self.log.configure(state="disabled")
 
+    # 清空界面中的报文日志。
     def clear_log(self):
         self.log.configure(state="normal")
         self.log.delete("1.0", "end")
         self.log.configure(state="disabled")
 
+    # 断开 CAN 并关闭模拟器窗口。
     def close(self):
         self.disconnect()
         self.root.destroy()
 
 
+# 初始化 Tk 窗口并进入事件循环。
 def main():
     try:
         import tkinter as tk

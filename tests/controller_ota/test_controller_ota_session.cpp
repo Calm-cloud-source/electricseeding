@@ -1,3 +1,4 @@
+// 说明：检查 OTA 会话的发送、超时、重试及分控分发状态。
 #include "controllerotasession.h"
 
 #include <QCoreApplication>

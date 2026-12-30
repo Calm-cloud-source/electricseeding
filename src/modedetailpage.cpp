@@ -1,3 +1,5 @@
+// 模块说明：作业模式详情页面及用户操作入口。
+#include "language.h"
 #include "modedetailpage.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -6,6 +8,7 @@
 #include <QScroller>
 #include <QToolButton>
 
+// 创建作业模式页面和相关操作。
 ModeDetailPage::ModeDetailPage(QWidget *parent)
     : QWidget(parent)
 {
@@ -32,7 +35,7 @@ ModeDetailPage::ModeDetailPage(QWidget *parent)
     titleLayout->setContentsMargins(16, 12, 16, 12);
     titleLayout->setSpacing(10);
 
-    QLabel *title = new QLabel("模式选择", titleBar);
+    QLabel *title = new QLabel(Language::text("模式选择"), titleBar);
     title->setObjectName("title");
     title->setFixedSize(80, 28);
     title->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);

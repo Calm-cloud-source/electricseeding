@@ -1,3 +1,5 @@
+// 模块说明：主界面、轨迹区域和各行电机卡片的显示与操作。
+#include "language.h"
 #include "maincontentwidget.h"
 
 #include "seedtrajectorywidget.h"
@@ -232,6 +234,7 @@ QLabel *addDashboardCard(QHBoxLayout *layout, QWidget *parent,
 
 }
 
+// 创建主界面指标、轨迹和电机卡片，并连接用户操作。
 MainContentWidget::MainContentWidget(QWidget *parent)
     : QWidget(parent),
       m_seedingTrackChart(new SeedTrajectoryWidget(this)),
@@ -275,18 +278,18 @@ MainContentWidget::MainContentWidget(QWidget *parent)
     dashboardLayout->setContentsMargins(0, 0, 0, 0);
     dashboardLayout->setSpacing(8);
     m_dashboardSpeed = addDashboardCard(dashboardLayout, m_dashboard,
-        QStringLiteral("车速"), QStringLiteral("km/h"), "dashboardSpeed", "--");
+        Language::text("车速"), QStringLiteral("km/h"), "dashboardSpeed", "--");
     m_dashboardArea = addDashboardCard(dashboardLayout, m_dashboard,
-        QStringLiteral("作业面积"), QStringLiteral("亩"), "dashboardArea", "0.000");
+        Language::text("作业面积"), Language::text("亩"), "dashboardArea", "0.000");
     m_dashboardPressure = addDashboardCard(dashboardLayout, m_dashboard,
-        QStringLiteral("负压"), QStringLiteral("kPa"), "dashboardPressure", "--");
+        Language::text("负压"), QStringLiteral("kPa"), "dashboardPressure", "--");
 
     m_demoButton->setObjectName("demoControlButton");
     m_demoButton->setFixedSize(64, 64);
     m_demoButton->setIcon(resourceIcon("steering_wheel.png"));
     m_demoButton->setIconSize(QSize(64, 64));
     m_demoButton->setCheckable(true);
-    m_demoButton->setAccessibleName("演示模式设置");
+    m_demoButton->setAccessibleName(Language::text("演示模式设置"));
     m_demoButton->setCursor(Qt::PointingHandCursor);
     m_demoButton->setStyleSheet(
         "#demoControlButton { background: white; border: none; border-radius: 32px; padding: 0; }"
@@ -355,8 +358,8 @@ MainContentWidget::MainContentWidget(QWidget *parent)
     );
 
     const QString rightButtonLabels[] = {
-        "一键全开",
-        "一键全关"
+        Language::text("一键全开"),
+        Language::text("一键全关")
     };
 
     QToolButton *const rightButtons[] = {m_openAllButton, m_closeAllButton};
@@ -404,7 +407,7 @@ MainContentWidget::MainContentWidget(QWidget *parent)
         ).arg(cardSelector));
         m_motorCards.append(card);
 
-        QLabel *rowLabel = new QLabel(QString("%1行").arg(i + 1), card);
+        QLabel *rowLabel = new QLabel(Language::text("%1行").arg(i + 1), card);
         rowLabel->setObjectName(QString("motorRowLabel%1").arg(i + 1));
         rowLabel->setGeometry(4, 3, 35, 20);
         rowLabel->setAlignment(Qt::AlignCenter);
@@ -421,6 +424,8 @@ MainContentWidget::MainContentWidget(QWidget *parent)
         statusLabel->setStyleSheet(
             "background: rgba(0,0,0,120); color: white; border: none; border-radius: 5px;"
             "padding-right: 3px; font-family: MiSans; font-size: 14px; font-weight: 600;");
+        if (Language::englishFlag())
+            statusLabel->setStyleSheet(statusLabel->styleSheet() + "font-size: 12px;");
 
         QLabel *onlineIndicator = new QLabel(card);
         onlineIndicator->setObjectName(QString("motorOnlineIndicator%1").arg(i + 1));
@@ -493,7 +498,7 @@ MainContentWidget::MainContentWidget(QWidget *parent)
         coefficientButton->setGeometry(92, 26, 44, 44);
         coefficientButton->setIcon(coefficientIcon);
         coefficientButton->setIconSize(QSize(20, 20));
-        coefficientButton->setAccessibleName(QString("第%1行播量系数").arg(i + 1));
+        coefficientButton->setAccessibleName(Language::text("第%1行播量系数").arg(i + 1));
         coefficientButton->setAttribute(Qt::WA_NoMousePropagation);
         coefficientButton->setCursor(Qt::PointingHandCursor);
         coefficientButton->setStyleSheet(
@@ -521,7 +526,7 @@ MainContentWidget::MainContentWidget(QWidget *parent)
         directionButton->setObjectName(QString("motorDirectionButton%1").arg(i + 1));
         directionButton->setGeometry(5, 74, 130, 44);
         directionButton->setCursor(Qt::PointingHandCursor);
-        directionButton->setText("切到反转");
+        directionButton->setText(Language::text("切到反转"));
         directionButton->setProperty("pressFeedback", false);
         directionButton->setStyleSheet(
             "QToolButton {"
@@ -575,6 +580,7 @@ MainContentWidget::MainContentWidget(QWidget *parent)
     updateChildLayout();
 }
 
+// 侧边详情展开时调整主界面可用空间。
 void MainContentWidget::setDetailPanelVisible(bool visible)
 {
     const int contentX = visible ? 372 : 96;
@@ -582,6 +588,7 @@ void MainContentWidget::setDetailPanelVisible(bool visible)
     updateChildLayout();
 }
 
+// 将设置中的轨迹规则同步到绘图控件。
 void MainContentWidget::setTrajectoryColorRules(
     const QVector<TrajectoryColorRule> &rules,
     const QColor &shutdownColor)
@@ -591,6 +598,7 @@ void MainContentWidget::setTrajectoryColorRules(
     m_seedingTrackChart->setRules(renderRules);
 }
 
+// 把主控反馈的速度和播种状态送到轨迹模块。
 void MainContentWidget::setControllerMotion(double speedKmh, bool seeding)
 {
     // 将主控回传的km/h换算为m/s，驱动车辆绘制。
@@ -612,11 +620,13 @@ void MainContentWidget::setDashboardPressure(const QString &value)
     m_dashboardPressure->setText(value);
 }
 
+// 同步行数、行距和株距，用于轨迹点计算。
 void MainContentWidget::setSeedingParameters(int rows, double rowSpacingMeters, double plantSpacingMeters)
 {
     m_seedingTrackChart->setSeedingParameters(rows, rowSpacingMeters, plantSpacingMeters);
 }
 
+// 向轨迹模块提交异常事件并返回是否为新事件。
 bool MainContentWidget::markSeedingEvent(int row, quint8 value, quint16 code, quint8 sequence)
 {
     return m_seedingTrackChart->markSeedingEvent(row, value, code, sequence);
@@ -627,6 +637,7 @@ DemoControlPanel *MainContentWidget::demoControlPanel() const
     return m_demoControlPanel;
 }
 
+// 调整配置行数并处理不再有效的行反馈。
 void MainContentWidget::setMotorRowCount(int rowCount)
 {
     if (rowCount < 1 || rowCount > m_motorCards.size() || rowCount == m_motorRowCount) return;
@@ -648,6 +659,7 @@ void MainContentWidget::setMotorRowCount(int rowCount)
     updateScrollHint();
 }
 
+// 记录全体启停请求并更新按钮状态；请求本身不是设备反馈。
 void MainContentWidget::setAllMotorStartRequested(bool start)
 {
     m_motorStartRequested.fill(start);
@@ -656,6 +668,7 @@ void MainContentWidget::setAllMotorStartRequested(bool start)
     updateAllMotorButtons();
 }
 
+// 根据记录的启停请求刷新全开、全关按钮的外观与可用性。
 void MainContentWidget::updateAllMotorButtons()
 {
     bool allStarted = true;
@@ -670,6 +683,7 @@ void MainContentWidget::updateAllMotorButtons()
     static_cast<AllControlButton *>(m_closeAllButton)->setSelected(allStopped);
 }
 
+// 清除失效的电机反馈，让界面等待新的上报。
 void MainContentWidget::invalidateMotorReports()
 {
     m_motorOnline.fill(-1);
@@ -680,6 +694,7 @@ void MainContentWidget::invalidateMotorReports()
     updateSeedingRows();
 }
 
+// 接收指定行转速并刷新卡片。
 void MainContentWidget::setMotorRpm(int motorIndex, quint16 rpm)
 {
     if (motorIndex < 0 || motorIndex >= m_motorCards.size()) return;
@@ -689,6 +704,7 @@ void MainContentWidget::setMotorRpm(int motorIndex, quint16 rpm)
     updateSeedingRows();
 }
 
+// 接收指定行在线状态，并同步轨迹所需的运行行掩码。
 void MainContentWidget::setMotorOnline(int motorIndex, bool online)
 {
     if (motorIndex < 0 || motorIndex >= m_motorCards.size()) return;
@@ -702,8 +718,10 @@ void MainContentWidget::setMotorOnline(int motorIndex, bool online)
     updateSeedingRows();
 }
 
+// 按各行反馈生成参与轨迹绘制的行位图。
 void MainContentWidget::updateSeedingRows()
 {
+    // 轨迹仅使用已上报在线、正转且转速在有效范围内的行。
     quint32 seedingMask = 0;
     for (int i = 0; i < m_motorRowCount; ++i) {
         if (m_motorOnline[i] != 1 || m_motorRpms[i] > 100) continue;
@@ -712,6 +730,7 @@ void MainContentWidget::updateSeedingRows()
     m_seedingTrackChart->setSeedingRows(seedingMask);
 }
 
+// 接收指定行方向反馈并刷新相关显示。
 void MainContentWidget::setMotorDirection(int motorIndex, bool forward)
 {
     if (motorIndex < 0 || motorIndex >= m_motorCards.size()) return;
@@ -722,6 +741,7 @@ void MainContentWidget::setMotorDirection(int motorIndex, bool forward)
     updateSeedingRows();
 }
 
+// 记录指定行堵转故障状态。
 void MainContentWidget::setMotorBlocked(int motorIndex, bool blocked)
 {
     if (motorIndex < 0 || motorIndex >= m_motorCards.size()) return;
@@ -734,6 +754,7 @@ void MainContentWidget::setMotorBlocked(int motorIndex, bool blocked)
     value->update();
 }
 
+// 记录指定行种箱不足反馈。
 void MainContentWidget::setMotorSeedLow(int motorIndex, bool insufficient)
 {
     if (motorIndex < 0 || motorIndex >= m_motorCards.size()) return;
@@ -742,6 +763,7 @@ void MainContentWidget::setMotorSeedLow(int motorIndex, bool insufficient)
     updateMotorCard(motorIndex);
 }
 
+// 综合在线、转速、方向和故障信息刷新单行卡片。
 void MainContentWidget::updateMotorCard(int motorIndex)
 {
     QToolButton *card = m_motorCards[motorIndex];
@@ -754,8 +776,8 @@ void MainContentWidget::updateMotorCard(int motorIndex)
     const bool unavailable = m_motorOnline[motorIndex] != 1;
     const quint16 rpm = m_motorRpms[motorIndex];
     const bool rotating = !unavailable && rpm > 0 && rpm <= 100;
-    const QString onlineText = m_motorOnline[motorIndex] < 0 ? QStringLiteral("未上报")
-        : (unavailable ? QStringLiteral("离线") : QStringLiteral("在线"));
+    const QString onlineText = m_motorOnline[motorIndex] < 0 ? Language::text("未上报")
+        : (unavailable ? Language::text("离线") : Language::text("在线"));
     card->setChecked(m_motorStartRequested[motorIndex]);
     QLabel *onlineIndicator = card->findChild<QLabel *>(
         QString("motorOnlineIndicator%1").arg(motorIndex + 1));
@@ -764,7 +786,7 @@ void MainContentWidget::updateMotorCard(int motorIndex)
     if (onlineIndicator->styleSheet() != onlineStyle)
         onlineIndicator->setStyleSheet(onlineStyle);
     card->findChild<QLabel *>(QString("motorOnlineStatus%1").arg(motorIndex + 1))->setText(onlineText);
-    card->setAccessibleName(QString("第%1行：%2").arg(motorIndex + 1).arg(onlineText));
+    card->setAccessibleName(Language::text("第%1行：%2").arg(motorIndex + 1).arg(onlineText));
     const bool seedLow = !unavailable && m_motorSeedLow[motorIndex];
     card->findChild<QLabel *>(QString("motorSeedWarning%1").arg(motorIndex + 1))->setVisible(seedLow);
     QToolButton *speedValue = card->findChild<QToolButton *>(QString("motorSpeedValue%1").arg(motorIndex + 1));
@@ -783,7 +805,7 @@ void MainContentWidget::updateMotorCard(int motorIndex)
         indicator->setIcon(directionIcon);
     QToolButton *directionButton = card->findChild<QToolButton *>(
         QString("motorDirectionButton%1").arg(motorIndex + 1));
-    directionButton->setText(rotating && m_motorForward[motorIndex] == 0 ? "切到正转" : "切到反转");
+    directionButton->setText(rotating && m_motorForward[motorIndex] == 0 ? Language::text("切到正转") : Language::text("切到反转"));
     speedValue->setText(
         unavailable || rpm > 100
             ? "--"
@@ -794,12 +816,14 @@ void MainContentWidget::updateMotorCard(int motorIndex)
     speedValue->setFont(speedFont);
 }
 
+// 窗口尺寸变化时重新计算子控件布局。
 void MainContentWidget::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     updateChildLayout();
 }
 
+// 根据电机列表的滚动范围调整提示。
 void MainContentWidget::updateScrollHint()
 {
     const QScrollBar *scroll = m_bottomCardsScrollArea->horizontalScrollBar();
@@ -819,11 +843,12 @@ void MainContentWidget::updateScrollHint()
         }
     }
     if (first > 0) {
-        m_cardScrollHint->setText(QStringLiteral("第 %1–%2 行 / 共 %3 行   ← 左右滑动 →")
+        m_cardScrollHint->setText(Language::text("第 %1–%2 行 / 共 %3 行   ← 左右滑动 →")
             .arg(first).arg(last).arg(m_motorRowCount));
     }
 }
 
+// 按照当前窗口和侧栏尺寸调整主界面布局。
 void MainContentWidget::updateChildLayout()
 {
     const int innerWidth = width() - 16;

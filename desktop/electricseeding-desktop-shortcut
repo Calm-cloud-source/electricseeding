@@ -1,4 +1,5 @@
 #!/bin/sh
+# 说明：为桌面用户创建或删除本程序管理的快捷方式。
 set -eu
 
 action=${1:?missing action}

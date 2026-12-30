@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# 模块说明：更新域名解析异常时，谨慎检查并临时修复活动连接的 DNS。
 """Recover DHCP DNS temporarily when the update hosts cannot be resolved."""
 
 import argparse
@@ -19,6 +20,7 @@ LOOKUP_TIMEOUT = 4
 DNS_TIMEOUT = 1.5
 
 
+# 执行网络检查命令，限制等待时间并统一输出语言。
 def command(args, timeout=COMMAND_TIMEOUT):
     env = os.environ.copy()
     env["LC_ALL"] = "C"
@@ -29,10 +31,12 @@ def command(args, timeout=COMMAND_TIMEOUT):
     return result.stdout
 
 
+# 调用 NetworkManager 命令读取或临时调整当前连接。
 def nmcli(*args):
     return command(["nmcli", "--escape", "no"] + list(args))
 
 
+# 只接受符合条件的单一活动连接，并记录原始 DNS 状态供后续复核。
 def network_snapshot():
     """Only touch a single physical DHCP connection with no saved DNS overrides."""
     route = command(["ip", "-4", "route", "get", FALLBACK_DNS])
@@ -80,6 +84,7 @@ def network_snapshot():
     return device, active_path, uuid, tuple(servers)
 
 
+# 通过系统解析器检查更新域名是否能解析为 IPv4 地址。
 def resolves(host):
     try:
         return bool(command(["getent", "ahostsv4", host], LOOKUP_TIMEOUT).strip())
@@ -87,6 +92,7 @@ def resolves(host):
         return False
 
 
+# 跳过 DNS 应答中的域名或压缩指针，并检查长度边界。
 def skip_dns_name(data, position):
     while True:
         if position >= len(data):
@@ -104,6 +110,7 @@ def skip_dns_name(data, position):
         position += length
 
 
+# 核对应答标识和问题，区分有效公网地址、明确拒绝和其他错误。
 def parse_dns_reply(data, identifier, question):
     if len(data) < 12:
         raise ValueError("short DNS reply")
@@ -132,6 +139,7 @@ def parse_dns_reply(data, identifier, question):
     return "error"
 
 
+# 向指定 DNS 服务器发送 UDP 查询，必要时指定 IPv6 链路范围。
 def query_dns(server, host, device):
     identifier = secrets.randbelow(65536)
     question = b"".join(bytes([len(label)]) + label.encode("ascii")
@@ -154,6 +162,7 @@ def query_dns(server, host, device):
         return "error"
 
 
+# 复测域名并检查原 DNS、备用 DNS 和网络快照，符合条件才临时调整设备 DNS。
 def check(dry_run=False):
     try:
         snapshot = network_snapshot()
@@ -196,6 +205,7 @@ def check(dry_run=False):
         return 1
 
 
+# 解析检查模式参数并执行 DNS 检查。
 def main():
     parser = argparse.ArgumentParser(description="检查升级所需的 DNS 解析。")
     parser.add_argument("--check", action="store_true", help="只检查，不修改网络设置")

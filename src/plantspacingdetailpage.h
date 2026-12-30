@@ -1,3 +1,4 @@
+// 模块说明：株距调整与相关播种参数显示。
 #ifndef PLANTSPACINGDETAILPAGE_H
 #define PLANTSPACINGDETAILPAGE_H
 

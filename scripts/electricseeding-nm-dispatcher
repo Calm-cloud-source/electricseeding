@@ -1,4 +1,5 @@
 #!/bin/sh
+# 脚本说明：网络连接发生变化时，触发后台 DNS 检查。
 # The timer is a fallback; react promptly when a connection obtains an address.
 case "${2:-}" in
     up|dhcp4-change|dhcp6-change|connectivity-change)

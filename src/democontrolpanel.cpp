@@ -1,3 +1,5 @@
+// 模块说明：主界面的辅助控制面板及相关状态显示。
+#include "language.h"
 #include "democontrolpanel.h"
 #include "parameterpage.h"
 
@@ -63,7 +65,7 @@ public:
         setSingleStep(1);
         setPageStep(5);
         setCursor(Qt::PointingHandCursor);
-        setAccessibleName(steering ? "转向角度" : "速度");
+        setAccessibleName(steering ? Language::text("转向角度") : Language::text("速度"));
         setFont(panelFont(18));
     }
 
@@ -183,6 +185,7 @@ QWidget *makeCard(const QString &name, int height, const QString &title,
 
 } // namespace
 
+// 创建面板控件并连接模式、速度及辅助操作。
 DemoControlPanel::DemoControlPanel(QWidget *parent)
     : QWidget(parent),
       m_raiseButton(nullptr),
@@ -214,19 +217,19 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     header->setFixedHeight(64);
     QHBoxLayout *headerLayout = new QHBoxLayout(header);
     headerLayout->setContentsMargins(20, 0, 20, 0);
-    QLabel *title = new QLabel("地头控制", header);
+    QLabel *title = new QLabel(Language::text("地头控制"), header);
     title->setFixedSize(132, 29);
     title->setFont(panelFont(22));
     headerLayout->addWidget(title);
     headerLayout->addStretch();
     QToolButton *emergencyStopButton = new QToolButton(header);
     emergencyStopButton->setObjectName("emergencyStopButton");
-    emergencyStopButton->setText("急停");
+    emergencyStopButton->setText(Language::text("急停"));
     emergencyStopButton->setIcon(emergencyStopIcon());
     emergencyStopButton->setIconSize(QSize(36, 36));
     emergencyStopButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     emergencyStopButton->setFixedSize(148, 52);
-    emergencyStopButton->setAccessibleName("整机急停");
+    emergencyStopButton->setAccessibleName(Language::text("整机急停"));
     emergencyStopButton->setCursor(Qt::PointingHandCursor);
     emergencyStopButton->setFont(panelFont(24, "Demibold"));
     emergencyStopButton->setStyleSheet(
@@ -246,13 +249,13 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     QVBoxLayout *cards = new QVBoxLayout(content);
     cards->setContentsMargins(12, 0, 12, 0);
     cards->setSpacing(12);
-    QWidget *permissionCard = makeCard("permissionCard", 126, "权限", "settings.png", content);
-    const QString permissionNames[] = {"农户", "维修", "管理员"};
+    QWidget *permissionCard = makeCard("permissionCard", 126, Language::text("权限"), "settings.png", content);
+    const QString permissionNames[] = {Language::text("农户"), Language::text("维修"), Language::text("管理员")};
     for (int level = 0; level < 3; ++level) {
         QToolButton *button = new QToolButton(permissionCard);
         button->setObjectName(QString("permissionButton%1").arg(level));
         button->setText(permissionNames[level]);
-        button->setAccessibleName(permissionNames[level] + "权限");
+        button->setAccessibleName(Language::englishFlag() ? permissionNames[level] + " access" : permissionNames[level] + Language::text("权限"));
         button->setGeometry(12 + level * 104, 60, 100, 54);
         button->setFont(panelFont(18));
         button->setCursor(Qt::PointingHandCursor);
@@ -263,14 +266,14 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     }
     setPermissionLevel(-1); // 尚未设置，不假定主控当前权限。
     cards->addWidget(permissionCard);
-    QWidget *implementCard = makeCard("demoImplementCard", 126, "地头", "equipment.png", content);
+    QWidget *implementCard = makeCard("demoImplementCard", 126, Language::text("地头"), "equipment.png", content);
     m_raiseButton = new QToolButton(implementCard);
     m_raiseButton->setObjectName("raiseImplementButton");
-    m_raiseButton->setText("抬播");
+    m_raiseButton->setText(Language::text("抬播"));
     m_raiseButton->setGeometry(12, 60, 154, 54);
     m_lowerButton = new QToolButton(implementCard);
     m_lowerButton->setObjectName("lowerImplementButton");
-    m_lowerButton->setText("落播");
+    m_lowerButton->setText(Language::text("落播"));
     m_lowerButton->setGeometry(166, 60, 154, 54);
     for (QToolButton *button : {m_raiseButton, m_lowerButton}) {
         button->setCheckable(true);
@@ -288,11 +291,11 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     }
     cards->addWidget(implementCard);
 
-    QWidget *steeringCard = makeCard("demoSteeringCard", 136, "转向", "turn.png", content);
+    QWidget *steeringCard = makeCard("demoSteeringCard", 136, Language::text("转向"), "turn.png", content);
     m_resetSteeringButton = new QToolButton(steeringCard);
     m_resetSteeringButton->setObjectName("resetSteeringButton");
     m_resetSteeringButton->setGeometry(264, 8, 68, 44);
-    m_resetSteeringButton->setText("重置");
+    m_resetSteeringButton->setText(Language::text("重置"));
     m_resetSteeringButton->setFont(panelFont(18));
     m_resetSteeringButton->setStyleSheet(
         "QToolButton { color: #2E89C9; background: transparent; border: none; padding: 0; }"
@@ -309,7 +312,7 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     cards->addWidget(steeringCard);
     steeringCard->hide();
 
-    QWidget *speedCard = makeCard("demoSpeedCard", 136, "速度", "speedometer.png", content);
+    QWidget *speedCard = makeCard("demoSpeedCard", 136, Language::text("速度"), "speedometer.png", content);
     m_speedSlider = new DemoSlider(false, speedCard);
     m_speedSlider->setObjectName("demoSpeedSlider");
     m_speedSlider->move(16, 60);
@@ -324,7 +327,7 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     QHBoxLayout *refillLayout = new QHBoxLayout(refill);
     refillLayout->setContentsMargins(12, 0, 12, 0);
     refillLayout->setSpacing(8);
-    QLabel *seedLabel = new QLabel("种数", refill);
+    QLabel *seedLabel = new QLabel(Language::text("种数"), refill);
     seedLabel->setFont(panelFont(20));
     m_seedCount = new QSpinBox(refill);
     m_seedCount->setObjectName("demoSeedRefillCount");
@@ -336,7 +339,7 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     m_seedCount->setReadOnly(true);
     m_seedCount->setFocusPolicy(Qt::NoFocus);
     m_seedCount->setCursor(Qt::PointingHandCursor);
-    m_seedCount->setAccessibleName("补种粒数");
+    m_seedCount->setAccessibleName(Language::text("补种粒数"));
     m_seedCount->setStyleSheet(
         "#demoSeedRefillCount { background-color: #F5F5F5; border: none;"
         "border-radius: 12px; color: #2E89C9; font-family: MiSans;"
@@ -345,7 +348,7 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     m_seedCount->findChild<QLineEdit *>()->installEventFilter(this);
     m_refillButton = new QToolButton(refill);
     m_refillButton->setObjectName("demoSeedRefillButton");
-    m_refillButton->setText("补种");
+    m_refillButton->setText(Language::text("补种"));
     m_refillButton->setFixedSize(72, 48);
     m_refillButton->setFont(panelFont(22));
     m_refillButton->setCursor(Qt::PointingHandCursor);
@@ -386,6 +389,7 @@ DemoControlPanel::DemoControlPanel(QWidget *parent)
     connect(m_steeringSlider, &QSlider::valueChanged, this, notifyMotionState);
 }
 
+// 根据权限级别刷新可操作控件。
 void DemoControlPanel::setPermissionLevel(int level)
 {
     for (int index = 0; index < 3; ++index) {
@@ -396,6 +400,7 @@ void DemoControlPanel::setPermissionLevel(int level)
     }
 }
 
+// 根据主控上报的整机状态刷新面板。
 void DemoControlPanel::setMachineState(int state)
 {
     // 有效整机状态中，只有2是抬播，其余均显示落播。
@@ -403,6 +408,7 @@ void DemoControlPanel::setMachineState(int state)
     m_lowerButton->setChecked(state >= 0 && state <= 5 && state != 2);
 }
 
+// 控制充种入口是否可用。
 void DemoControlPanel::setRefillEnabled(bool enabled)
 {
     m_refillButton->setEnabled(enabled);
@@ -418,11 +424,13 @@ int DemoControlPanel::speedKmh() const
     return m_speedSlider->value();
 }
 
+// 触发面板的停止请求。
 void DemoControlPanel::requestStop()
 {
     setMotionState(0, steeringAngle());
 }
 
+// 更新面板中的速度与转向显示。
 void DemoControlPanel::setMotionState(int speedKmh, int steeringDegrees)
 {
     const int previousSpeed = this->speedKmh();
@@ -437,6 +445,7 @@ void DemoControlPanel::setMotionState(int speedKmh, int steeringDegrees)
         emit motionStateChanged(this->speedKmh(), steeringAngle());
 }
 
+// 根据当前速度更新滑块旁的数值提示位置。
 void DemoControlPanel::updateSpeedBubble()
 {
     m_bubbleTimer->stop();
@@ -457,6 +466,7 @@ void DemoControlPanel::updateSpeedBubble()
     }
 }
 
+// 处理控件的触摸或鼠标事件。
 bool DemoControlPanel::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::MouseButtonRelease

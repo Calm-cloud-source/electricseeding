@@ -1,3 +1,4 @@
+# 说明：APP 升级安装服务使用的本地套接字。
 [Unit]
 Description=Electric Seeding signed update socket
 

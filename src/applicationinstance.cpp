@@ -1,3 +1,4 @@
+// 模块说明：应用单实例锁与本地激活通知，避免重复启动产生多个控制界面。
 #include "applicationinstance.h"
 
 #include <QDir>
@@ -9,12 +10,14 @@
 #include <sys/file.h>
 #endif
 
+// 设置运行目录，供单实例锁和进程间通知使用。
 ApplicationInstance::ApplicationInstance(const QString &directory)
     : m_socketPath(QDir(directory).filePath(".electricseeding-instance.socket")),
       m_lock(QDir(directory).filePath(".electricseeding-instance.lock"))
 {
 }
 
+// 释放单实例资源及本进程创建的本地服务。
 ApplicationInstance::~ApplicationInstance()
 {
     if (m_primary) {
@@ -23,6 +26,7 @@ ApplicationInstance::~ApplicationInstance()
     }
 }
 
+// 尝试获取单实例所有权；已有实例时通知原窗口。
 ApplicationInstance::Result ApplicationInstance::acquire()
 {
 #ifdef Q_OS_LINUX
@@ -56,6 +60,7 @@ ApplicationInstance::Result ApplicationInstance::acquire()
     return Primary;
 }
 
+// 通过本地套接字请求已有实例激活。
 void ApplicationInstance::notifyPrimary()
 {
     QLocalSocket socket;
@@ -63,6 +68,7 @@ void ApplicationInstance::notifyPrimary()
     socket.waitForConnected(500);
 }
 
+// 设置收到激活请求时执行的界面回调。
 void ApplicationInstance::setActivationHandler(const std::function<void()> &handler)
 {
     m_activate = handler;

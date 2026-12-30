@@ -1,3 +1,4 @@
+// 模块说明：主界面的辅助控制面板及相关状态显示。
 #ifndef DEMOCONTROLPANEL_H
 #define DEMOCONTROLPANEL_H
 

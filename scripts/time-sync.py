@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# 模块说明：从多个 NTP 时间源校准系统时间，并尝试同步硬件时钟。
 """Synchronize the tablet clock from agreeing NTP servers without extra packages."""
 
 import argparse
@@ -25,6 +26,7 @@ SUCCESS_INTERVAL = 6 * 60 * 60
 SUCCESS_FILE = "/run/electricseeding-time-sync-last-success"
 
 
+# 将 NTP 时间戳转换为 Unix 时间，处理 2036 年后的时间纪元。
 def decode_ntp_timestamp(data):
     seconds, fraction = struct.unpack("!II", data)
     unix = seconds - NTP_EPOCH + fraction / float(NTP_ERA)
@@ -35,6 +37,7 @@ def decode_ntp_timestamp(data):
     return unix
 
 
+# 检查 NTP 应答来源、服务器状态及时间字段，返回服务器发送时间。
 def parse_reply(data, origin):
     if len(data) < 48:
         raise ValueError("short NTP response")
@@ -50,6 +53,7 @@ def parse_reply(data, origin):
     return sent
 
 
+# 通过 UDP 查询服务器，按往返耗时估计其相对于单调时钟的偏移。
 def query_server(host):
     addresses = socket.getaddrinfo(host, 123, type=socket.SOCK_DGRAM)
     addresses.sort(key=lambda entry: entry[0] != socket.AF_INET)
@@ -74,6 +78,7 @@ def query_server(host):
     raise OSError(last_error)
 
 
+# 至少两个时间源的结果相差不超过 5 秒时才接受。
 def find_agreed_offset(query=query_server):
     samples = []
     for server in SERVERS:
@@ -89,6 +94,7 @@ def find_agreed_offset(query=query_server):
     raise RuntimeError("无法从两个时间服务器获得一致结果")
 
 
+# 检查最近一次成功校时是否仍在间隔内。
 def recently_synchronized(now):
     try:
         with open(SUCCESS_FILE, "r") as marker:
@@ -98,11 +104,13 @@ def recently_synchronized(now):
         return False
 
 
+# 记录本次成功校时的单调时钟时间。
 def save_success(now):
     with open(SUCCESS_FILE, "w") as marker:
         marker.write("{:.6f}\n".format(now))
 
 
+# 尝试把系统时间写入硬件时钟；失败时保留已设置的系统时间。
 def update_hardware_clock():
     hwclock = shutil.which("hwclock")
     if not hwclock:
@@ -119,6 +127,7 @@ def update_hardware_clock():
         print("系统时间已更新，硬件时钟写入失败：{}".format(exc), flush=True)
 
 
+# 解析检查模式，查询一致的时间源并按需更新系统及硬件时钟。
 def main():
     parser = argparse.ArgumentParser(description="Synchronize the tablet system time")
     parser.add_argument("--check", action="store_true", help="query time only, without setting any clock")

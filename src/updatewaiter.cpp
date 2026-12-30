@@ -1,3 +1,5 @@
+// 模块说明：安装期间显示等待窗口，避免用户误以为应用已经卡死。
+#include "language.h"
 #include <QApplication>
 #include <QDialog>
 #include <QDir>
@@ -66,10 +68,12 @@ bool updateInProgress()
 }
 }
 
+// 只有检测到升级锁时显示等待窗口，安装解锁后再检查 APP 启动结果。
 int main(int argc, char *argv[])
 {
     if (!updateInProgress()) return 0;
     QApplication app(argc, argv);
+    Language::initialize();
     QLockFile waiterLock(waiterLockPath());
     waiterLock.setStaleLockTime(0);
     if (!waiterLock.tryLock(0) || !updateInProgress()) return 0;
@@ -87,20 +91,20 @@ int main(int argc, char *argv[])
     QVBoxLayout *layout = new QVBoxLayout(&window);
     layout->setContentsMargins(30, 25, 30, 25);
     layout->setSpacing(12);
-    QLabel *title = new QLabel("正在安装更新", &window);
+    QLabel *title = new QLabel(Language::text("正在安装更新"), &window);
     title->setObjectName("title");
     layout->addWidget(title);
-    QLabel *description = new QLabel("请稍候，安装结束后 APP 将自动打开。", &window);
+    QLabel *description = new QLabel(Language::text("请稍候，安装结束后 APP 将自动打开。"), &window);
     description->setWordWrap(true);
     layout->addWidget(description);
     QProgressBar *progress = new QProgressBar(&window);
     progress->setRange(0, 0);
     progress->setTextVisible(false);
     layout->addWidget(progress);
-    QLabel *hint = new QLabel("请勿断电，无需重复打开 APP。", &window);
+    QLabel *hint = new QLabel(Language::text("请勿断电，无需重复打开 APP。"), &window);
     hint->setObjectName("hint");
     layout->addWidget(hint);
-    QPushButton *openButton = new QPushButton("打开 APP", &window);
+    QPushButton *openButton = new QPushButton(Language::text("打开 APP"), &window);
     openButton->setStyleSheet("background: #2E89C9; color: white; border: none;"
                               "border-radius: 8px; padding: 10px; font-size: 16px;");
     openButton->hide();
@@ -108,7 +112,7 @@ int main(int argc, char *argv[])
         if (QProcess::startDetached("/usr/lib/electricseeding/electricseeding-launch", {}))
             window.close();
         else
-            hint->setText("启动失败，请从桌面图标打开 APP。");
+            hint->setText(Language::text("启动失败，请从桌面图标打开 APP。"));
     });
     layout->addWidget(openButton);
     layout->addStretch();
@@ -125,15 +129,15 @@ int main(int argc, char *argv[])
         const QJsonObject status = updateStatus();
         const QString startup = status.value("startup").toString();
         if (startup == "pending" && afterUnlock.elapsed() < 240000) {
-            title->setText(status.value("state").toString() == "failed" ? "升级未完成" : "安装完成");
-            description->setText("正在打开 APP，请稍候。");
-            hint->setText("请勿重复打开 APP。");
+            title->setText(status.value("state").toString() == "failed" ? Language::text("升级未完成") : Language::text("安装完成"));
+            description->setText(Language::text("正在打开 APP，请稍候。"));
+            hint->setText(Language::text("请勿重复打开 APP。"));
             return;
         }
         if (startup == "failed" || startup == "pending") {
-            title->setText(status.value("state").toString() == "failed" ? "升级未完成" : "安装完成");
-            description->setText("APP 未能自动打开，请点击下方按钮。");
-            hint->setText("也可以使用桌面图标打开 APP。");
+            title->setText(status.value("state").toString() == "failed" ? Language::text("升级未完成") : Language::text("安装完成"));
+            description->setText(Language::text("APP 未能自动打开，请点击下方按钮。"));
+            hint->setText(Language::text("也可以使用桌面图标打开 APP。"));
             progress->hide();
             openButton->show();
             timer.stop();

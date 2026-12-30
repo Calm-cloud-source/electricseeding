@@ -1,3 +1,4 @@
+// 模块说明：通过厂商 CPComm 接口收发 CAN 帧，并复用公共 CAN 处理逻辑。
 #pragma once
 
 #include "socket_can.h"

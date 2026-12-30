@@ -1,3 +1,4 @@
+// 模块说明：主控、分控固件选择、检查、转换与 CAN 升级操作界面。
 #ifndef CONTROLLERFIRMWAREDIALOG_H
 #define CONTROLLERFIRMWAREDIALOG_H
 

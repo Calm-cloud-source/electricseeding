@@ -1,3 +1,4 @@
+// 模块说明：主界面侧边导航按钮及选中状态。
 #ifndef SIDEBAR_H
 #define SIDEBAR_H
 

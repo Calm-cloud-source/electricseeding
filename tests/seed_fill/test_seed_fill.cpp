@@ -1,3 +1,4 @@
+// 说明：检查充种页面操作、设备状态及进度行为。
 #include "../../src/seedfilldetailpage.h"
 
 #include <QApplication>

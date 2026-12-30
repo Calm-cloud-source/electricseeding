@@ -1,3 +1,5 @@
+// 模块说明：后台检查 APP 更新并在适当时机提示用户。
+#include "language.h"
 #include "updatenotifier.h"
 #include "upgradedialog.h"
 #include "controllerotasession.h"
@@ -65,6 +67,7 @@ private:
 };
 }
 
+// 初始化后台更新检测和定时器。
 UpdateNotifier::UpdateNotifier(QWidget *window, const std::function<bool()> &isMachineWorking,
                                QNetworkAccessManager *network, const QString &installedVersionOverride,
                                bool startAutomatically)
@@ -85,11 +88,13 @@ UpdateNotifier::UpdateNotifier(QWidget *window, const std::function<bool()> &isM
     if (startAutomatically) scheduleCheck(kInitialDelayMs);
 }
 
+// 安排下一次后台检查。
 void UpdateNotifier::scheduleCheck(int delayMs)
 {
     if (!m_prompted) m_checkTimer.start(delayMs);
 }
 
+// 创建复用的升级中心，并连接检测结果。
 void UpdateNotifier::createDialog(const QString &installedVersion)
 {
     if (m_dialog) return;
@@ -113,6 +118,7 @@ void UpdateNotifier::createDialog(const QString &installedVersion)
     });
 }
 
+// 为升级中心提供控制器 OTA 会话及设备状态检查。
 void UpdateNotifier::setControllerUpgradeContext(ControllerOtaSession *session,
                                                   const std::function<QString()> &readiness)
 {
@@ -121,6 +127,7 @@ void UpdateNotifier::setControllerUpgradeContext(ControllerOtaSession *session,
     if (m_dialog) m_dialog->setControllerUpgradeContext(session, readiness);
 }
 
+// 查询当前安装的 Debian 包版本。
 void UpdateNotifier::queryInstalledVersion()
 {
     if (m_versionQuery) return;
@@ -151,6 +158,7 @@ void UpdateNotifier::queryInstalledVersion()
     query->start("/usr/bin/dpkg-query", {"-W", "-f=${db:Status-Status}:${Version}", "electricseeding"});
 }
 
+// 满足检查条件时发起后台版本查询。
 void UpdateNotifier::checkNow()
 {
     if (m_prompted || m_checking) return;
@@ -177,6 +185,7 @@ void UpdateNotifier::checkNow()
     }
 }
 
+// 有新版本时提示用户；同一次 APP 运行最多弹出一次。
 void UpdateNotifier::showPendingPrompt()
 {
     if (m_prompted || m_pendingVersion.isEmpty() || !m_dialog) return;
@@ -189,6 +198,7 @@ void UpdateNotifier::showPendingPrompt()
         m_promptTimer.start(kPromptRetryMs);
         return;
     }
+    // 本次进程一旦展示过提示，就不再自动弹出；用户自行决定是否更新。
     m_prompted = true;
     m_checkTimer.stop();
     const QString version = m_pendingVersion;
@@ -214,7 +224,7 @@ void UpdateNotifier::showPendingPrompt()
     QVBoxLayout *layout = new QVBoxLayout(prompt);
     layout->setContentsMargins(24, 20, 24, 20);
     layout->setSpacing(10);
-    QLabel *title = new QLabel("发现新版本", prompt);
+    QLabel *title = new QLabel(Language::text("发现新版本"), prompt);
     title->setObjectName("updatePromptTitle");
     title->setAttribute(Qt::WA_TransparentForMouseEvents);
     QHBoxLayout *heading = new QHBoxLayout;
@@ -224,24 +234,24 @@ void UpdateNotifier::showPendingPrompt()
     close->setObjectName("updatePromptCloseButton");
     close->setFixedSize(42, 42);
     close->setCursor(Qt::PointingHandCursor);
-    close->setAccessibleName("关闭更新提示");
-    close->setToolTip("关闭");
+    close->setAccessibleName(Language::text("关闭更新提示"));
+    close->setToolTip(Language::text("关闭"));
     heading->addWidget(close);
     layout->addLayout(heading);
-    QLabel *message = new QLabel(QString("发现 APP 新版本 %1。是否现在下载更新？").arg(version), prompt);
+    QLabel *message = new QLabel(Language::text("发现 APP 新版本 %1。是否现在下载更新？").arg(version), prompt);
     message->setWordWrap(true);
     message->setAttribute(Qt::WA_TransparentForMouseEvents);
     layout->addWidget(message);
-    QLabel *hint = new QLabel("安装前仍需停机并确认。", prompt);
+    QLabel *hint = new QLabel(Language::text("安装前仍需停机并确认。"), prompt);
     hint->setStyleSheet("color: #718594; font-size: 14px;");
     hint->setAttribute(Qt::WA_TransparentForMouseEvents);
     layout->addWidget(hint);
     layout->addStretch();
     QHBoxLayout *buttons = new QHBoxLayout;
     buttons->addStretch();
-    QPushButton *later = new QPushButton("暂不更新", prompt);
+    QPushButton *later = new QPushButton(Language::text("暂不更新"), prompt);
     later->setObjectName("updatePromptLaterButton");
-    QPushButton *accept = new QPushButton("现在更新", prompt);
+    QPushButton *accept = new QPushButton(Language::text("现在更新"), prompt);
     accept->setObjectName("updatePromptAcceptButton");
     buttons->addWidget(later);
     buttons->addWidget(accept);
@@ -262,6 +272,7 @@ void UpdateNotifier::showPendingPrompt()
     emit promptShown(version);
 }
 
+// 打开升级中心，可按用户选择开始下载。
 void UpdateNotifier::showUpgradeCenter(bool downloadNow)
 {
     if (!m_dialog) createDialog(m_versionOverride);

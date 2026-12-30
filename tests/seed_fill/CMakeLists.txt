@@ -1,3 +1,4 @@
+# 说明：构建 seed_fill 相关的独立测试程序。
 cmake_minimum_required(VERSION 3.16)
 project(seed_fill_test LANGUAGES CXX)
 

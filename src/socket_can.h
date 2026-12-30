@@ -1,3 +1,4 @@
+// 模块说明：CAN 命令入队、收发线程、应答匹配与超时处理。
 #pragma once
 
 #include <atomic>
@@ -45,6 +46,7 @@ public:
     // 返回入队指令的序号(0~255)，失败返回-1；不等待应答。
     int post_cmd(uint32_t id, uint8_t cmd, const uint8_t payload6[6]);
     // Completion runs on the sender thread and only confirms transport submission.
+    // 完成回调在发送线程执行，只表示底层发送结果，并非设备执行成功。
     bool post_raw(uint32_t id, const uint8_t *data, uint8_t dlc,
                   std::function<void(bool)> completion = {});
     void set_receive_callback(std::function<void(uint32_t, const std::array<uint8_t, 8>&)> handler);

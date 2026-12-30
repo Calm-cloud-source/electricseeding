@@ -1,3 +1,5 @@
+// 模块说明：播种轨迹颜色规则的编辑卡片。
+#include "language.h"
 #include "rulecard.h"
 #include "parameterpage.h"
 
@@ -67,6 +69,7 @@ QString comparisonItemStyle(bool selected)
 
 }
 
+// 创建一条轨迹颜色规则的编辑控件。
 RuleCard::RuleCard(const QString &name,
                    const QColor &color,
                    int value,
@@ -155,7 +158,7 @@ RuleCard::RuleCard(const QString &name,
     deleteButton->setFixedSize(28, 28);
     deleteButton->setIcon(QIcon(":/images/delete.png"));
     deleteButton->setIconSize(QSize(24, 24));
-    deleteButton->setAccessibleName("删除规则");
+    deleteButton->setAccessibleName(Language::text("删除规则"));
     deleteButton->setCursor(Qt::PointingHandCursor);
     deleteButton->setFocusPolicy(Qt::NoFocus);
     topLayout->addWidget(deleteButton);
@@ -347,11 +350,13 @@ int RuleCard::comparison() const
     return m_comparison;
 }
 
+// 汇总当前颜色、比较方式和阈值为一条规则。
 TrajectoryColorRule RuleCard::rule() const
 {
     return TrajectoryColorRule(m_color, m_value, m_comparison);
 }
 
+// 处理规则卡片中数值控件的输入事件。
 bool RuleCard::eventFilter(QObject *watched, QEvent *event)
 {
     if (m_popup && m_popup->isVisible()) {

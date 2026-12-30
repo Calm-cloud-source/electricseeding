@@ -1,3 +1,4 @@
+// 模块说明：整机信息、作业统计和升级入口显示。
 #ifndef INFODETAILPAGE_H
 #define INFODETAILPAGE_H
 

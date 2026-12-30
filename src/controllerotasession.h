@@ -1,3 +1,4 @@
+// 模块说明：控制器 OTA 发送队列、应答、超时重试和分控分发状态管理。
 #ifndef CONTROLLEROTASESSION_H
 #define CONTROLLEROTASESSION_H
 
@@ -32,6 +33,7 @@ signals:
     void progressChanged(int written, int total);
     // This means only the transfer/END was accepted, not that installation or
     // redistribution has completed.
+    // accepted 表示传输及结束应答被接受，不能证明设备安装或分控分发完成。
     void transferFinished(bool accepted, const QString &message);
 
 private:

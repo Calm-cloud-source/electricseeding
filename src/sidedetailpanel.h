@@ -1,3 +1,4 @@
+// 模块说明：侧边详情页面容器和页面切换。
 #ifndef SIDEDETAILPANEL_H
 #define SIDEDETAILPANEL_H
 

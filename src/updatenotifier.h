@@ -1,3 +1,4 @@
+// 模块说明：后台检查 APP 更新并在适当时机提示用户。
 #ifndef UPDATENOTIFIER_H
 #define UPDATENOTIFIER_H
 

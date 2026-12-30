@@ -1,3 +1,4 @@
+# 说明：运行一次升级域名 DNS 检查。
 [Unit]
 Description=Check DNS for Electric Seeding updates
 After=NetworkManager.service

@@ -1,3 +1,4 @@
+# 说明：APP 的 systemd 服务定义。
 [Unit]
 Description=Electric Seeding Application
 DefaultDependencies=no

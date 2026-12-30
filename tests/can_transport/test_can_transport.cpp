@@ -1,3 +1,4 @@
+// 说明：检查 CAN 原始帧和普通命令的异步发送及边界。
 #include "socket_can.h"
 #include <array>
 #include <atomic>

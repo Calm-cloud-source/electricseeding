@@ -1,3 +1,4 @@
+// 说明：检查固件选择、转换和控制器升级界面。
 #include "controllerfirmwaredialog.h"
 #include "controllerotasession.h"
 #include <QApplication>

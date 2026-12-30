@@ -1,3 +1,5 @@
+// 模块说明：APP 升级检查、下载、本地文件选择与安装请求界面。
+#include "language.h"
 #include "upgradedialog.h"
 #include "controllerfirmwaredialog.h"
 #include "controllerotasession.h"
@@ -66,12 +68,13 @@ bool retryableDownloadError(QNetworkReply::NetworkError error, int httpStatus)
 }
 }
 
+// 创建 APP 和控制器升级入口，连接网络、文件与安装操作。
 UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWidget *parent,
                              QNetworkAccessManager *networkManager, const QString &installedVersionOverride)
     : QDialog(parent), m_isMachineWorking(isMachineWorking),
       m_network(networkManager ? networkManager : &m_ownedNetwork)
 {
-    setWindowTitle("升级中心");
+    setWindowTitle(Language::text("升级中心"));
     setObjectName("upgradeDialog");
     setFixedSize(760, 640);
     setStyleSheet(
@@ -98,11 +101,11 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
     outer->setContentsMargins(28, 24, 28, 24);
     outer->setSpacing(14);
     QHBoxLayout *headingRow = new QHBoxLayout;
-    QLabel *heading = new QLabel("升级中心", this);
+    QLabel *heading = new QLabel(Language::text("升级中心"), this);
     heading->setObjectName("heading");
     headingRow->addWidget(heading);
     headingRow->addStretch();
-    QPushButton *closeButton = new QPushButton("关闭", this);
+    QPushButton *closeButton = new QPushButton(Language::text("关闭"), this);
     closeButton->setObjectName("closeUpgradeCenterButton");
     connect(closeButton, &QPushButton::clicked, this, &QDialog::reject);
     headingRow->addWidget(closeButton);
@@ -114,7 +117,7 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
     appLayout->setContentsMargins(20, 16, 20, 16);
     appLayout->setSpacing(10);
     QHBoxLayout *versionRow = new QHBoxLayout;
-    QLabel *appTitle = new QLabel("APP 升级", appCard);
+    QLabel *appTitle = new QLabel(Language::text("APP 升级"), appCard);
     appTitle->setObjectName("section");
     versionRow->addWidget(appTitle);
     versionRow->addStretch();
@@ -129,25 +132,25 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
         }
     }
     const QString version = m_installedVersion.isEmpty() ? QStringLiteral(APP_VERSION) : m_installedVersion;
-    versionRow->addWidget(new QLabel("当前版本：" + version, appCard));
+    versionRow->addWidget(new QLabel(Language::text("当前版本：") + version, appCard));
     appLayout->addLayout(versionRow);
-    QLabel *hint = new QLabel("联网检查更新，也可选择本地升级包。", appCard);
+    QLabel *hint = new QLabel(Language::text("联网检查更新，也可选择本地升级包。"), appCard);
     hint->setWordWrap(true);
     hint->setStyleSheet("color: #718594; font-size: 14px;");
     appLayout->addWidget(hint);
     QHBoxLayout *urlRow = new QHBoxLayout;
-    m_checkButton = new QPushButton("检查更新", appCard);
+    m_checkButton = new QPushButton(Language::text("检查更新"), appCard);
     m_checkButton->setObjectName("checkUpdateButton");
     connect(m_checkButton, &QPushButton::clicked, this, &UpgradeDialog::checkForUpdates);
     urlRow->addWidget(m_checkButton);
-    m_downloadButton = new QPushButton("下载更新", appCard);
+    m_downloadButton = new QPushButton(Language::text("下载更新"), appCard);
     m_downloadButton->setObjectName("downloadUpdateButton");
     connect(m_downloadButton, &QPushButton::clicked, this, &UpgradeDialog::downloadPackage);
     m_downloadButton->setVisible(false);
     m_downloadButton->setEnabled(false);
     urlRow->addWidget(m_downloadButton);
     urlRow->addStretch();
-    m_addressButton = new QPushButton("更改下载地址", appCard);
+    m_addressButton = new QPushButton(Language::text("更改下载地址"), appCard);
     m_addressButton->setObjectName("changeUpdateUrlButton");
     m_addressButton->setCheckable(true);
     urlRow->addWidget(m_addressButton);
@@ -155,10 +158,10 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
     QHBoxLayout *customUrlRow = new QHBoxLayout;
     m_urlEdit = new QLineEdit(appCard);
     m_urlEdit->setObjectName("updateUrlEdit");
-    m_urlEdit->setPlaceholderText("留空自动查找，或输入以 .deb 结尾的下载地址");
+    m_urlEdit->setPlaceholderText(Language::text("留空自动查找，或输入以 .deb 结尾的下载地址"));
     m_urlEdit->setVisible(false);
     customUrlRow->addWidget(m_urlEdit, 1);
-    m_customDownloadButton = new QPushButton("下载指定地址", appCard);
+    m_customDownloadButton = new QPushButton(Language::text("下载指定地址"), appCard);
     m_customDownloadButton->setObjectName("downloadCustomUpdateButton");
     m_customDownloadButton->setVisible(false);
     m_customDownloadButton->setEnabled(false);
@@ -170,20 +173,20 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
         clearAvailableUpdate();
         m_customDownloadButton->setVisible(m_addressButton->isChecked() && hasAddress);
         m_customDownloadButton->setEnabled(!m_busy && hasAddress);
-        showStatus(hasAddress ? "已输入地址，可点击“下载指定地址”。"
-                              : "已恢复默认更新源，请点击“检查更新”。");
+        showStatus(hasAddress ? Language::text("已输入地址，可点击“下载指定地址”。")
+                              : Language::text("已恢复默认更新源，请点击“检查更新”。"));
     });
     connect(m_addressButton, &QPushButton::toggled, this, [this](bool visible) {
         m_urlEdit->setVisible(visible);
         m_customDownloadButton->setVisible(visible && !m_urlEdit->text().trimmed().isEmpty());
-        m_addressButton->setText(visible ? "收起下载地址" : "更改下载地址");
+        m_addressButton->setText(visible ? Language::text("收起下载地址") : Language::text("更改下载地址"));
     });
     QHBoxLayout *fileRow = new QHBoxLayout;
-    m_chooseButton = new QPushButton("选择本地文件", appCard);
+    m_chooseButton = new QPushButton(Language::text("选择本地文件"), appCard);
     m_chooseButton->setObjectName("selectUpdateButton");
     connect(m_chooseButton, &QPushButton::clicked, this, &UpgradeDialog::chooseFile);
     fileRow->addWidget(m_chooseButton);
-    m_packageLabel = new QLabel("尚未选择升级包", appCard);
+    m_packageLabel = new QLabel(Language::text("尚未选择升级包"), appCard);
     m_packageLabel->setObjectName("selectedUpdateLabel");
     m_packageLabel->setWordWrap(true);
     m_packageLabel->setStyleSheet("color: #718594; font-size: 14px;");
@@ -194,13 +197,13 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
     m_progress->setRange(0, 100);
     m_progress->setValue(0);
     appLayout->addWidget(m_progress);
-    m_statusLabel = new QLabel("安装前将校验升级包的签名和版本。", appCard);
+    m_statusLabel = new QLabel(Language::text("安装前将校验升级包的签名和版本。"), appCard);
     m_statusLabel->setObjectName("updateStatusLabel");
     m_statusLabel->setWordWrap(true);
     m_statusLabel->setMinimumHeight(38);
     appLayout->addWidget(m_statusLabel);
     QHBoxLayout *installRow = new QHBoxLayout;
-    m_pauseDownloadButton = new QPushButton("暂停下载", appCard);
+    m_pauseDownloadButton = new QPushButton(Language::text("暂停下载"), appCard);
     m_pauseDownloadButton->setObjectName("pauseDownloadButton");
     m_pauseDownloadButton->setVisible(false);
     connect(m_pauseDownloadButton, &QPushButton::clicked, this, [this] {
@@ -208,13 +211,13 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
         else if (m_downloadState == DownloadPaused) resumeDownload();
     });
     installRow->addWidget(m_pauseDownloadButton);
-    m_stopDownloadButton = new QPushButton("停止下载", appCard);
+    m_stopDownloadButton = new QPushButton(Language::text("停止下载"), appCard);
     m_stopDownloadButton->setObjectName("stopDownloadButton");
     m_stopDownloadButton->setVisible(false);
     connect(m_stopDownloadButton, &QPushButton::clicked, this, &UpgradeDialog::stopDownload);
     installRow->addWidget(m_stopDownloadButton);
     installRow->addStretch();
-    m_installButton = new QPushButton("校验并安装", appCard);
+    m_installButton = new QPushButton(Language::text("校验并安装"), appCard);
     m_installButton->setObjectName("installButton");
     m_installButton->setMinimumWidth(150);
     m_installButton->setEnabled(false);
@@ -227,18 +230,18 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
     controllerCard->setObjectName("updateCard");
     QVBoxLayout *controllerLayout = new QVBoxLayout(controllerCard);
     controllerLayout->setContentsMargins(20, 14, 20, 14);
-    QLabel *controllerTitle = new QLabel("控制器固件升级", controllerCard);
+    QLabel *controllerTitle = new QLabel(Language::text("控制器固件升级"), controllerCard);
     controllerTitle->setObjectName("section");
     controllerLayout->addWidget(controllerTitle);
     QHBoxLayout *controllerRow = new QHBoxLayout;
-    m_masterUpgradeButton = new QPushButton("主控固件", controllerCard);
+    m_masterUpgradeButton = new QPushButton(Language::text("主控固件"), controllerCard);
     m_masterUpgradeButton->setObjectName("masterUpgradeButton");
     connect(m_masterUpgradeButton, &QPushButton::clicked, this, [this] {
         ControllerFirmwareDialog dialog(ControllerFirmwareDialog::MainController, this,
                                         m_controllerSession, m_controllerReadiness);
         dialog.exec();
     });
-    m_slaveUpgradeButton = new QPushButton("分控固件", controllerCard);
+    m_slaveUpgradeButton = new QPushButton(Language::text("分控固件"), controllerCard);
     m_slaveUpgradeButton->setObjectName("slaveUpgradeButton");
     connect(m_slaveUpgradeButton, &QPushButton::clicked, this, [this] {
         ControllerFirmwareDialog dialog(ControllerFirmwareDialog::SubControllers, this,
@@ -254,13 +257,13 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
     m_timeout.setSingleShot(true);
     connect(&m_timeout, &QTimer::timeout, this, [this] {
         if (m_reply) {
-            m_downloadError = "下载超时，请检查网络";
+            m_downloadError = Language::text("下载超时，请检查网络");
             m_downloadTimedOut = true;
             m_reply->abort();
         } else if (m_socket.state() != QLocalSocket::UnconnectedState) {
             m_socket.abort();
             setBusy(false);
-            showStatus("升级服务响应超时，请稍后重试。", true);
+            showStatus(Language::text("升级服务响应超时，请稍后重试。"), true);
         }
     });
     connect(&m_socket, &QLocalSocket::connected, this, [this] {
@@ -282,11 +285,12 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
         if (!m_busy || m_reply || m_checkingRelease || m_downloadState != DownloadIdle) return;
         m_timeout.stop();
         setBusy(false);
-        showStatus("无法连接升级服务，请先安装支持升级的 APP 安装包。", true);
+        showStatus(Language::text("无法连接升级服务，请先安装支持升级的 APP 安装包。"), true);
     });
     loadLastStatus();
 }
 
+// 注入控制器升级会话及升级前状态检查。
 void UpgradeDialog::setControllerUpgradeContext(ControllerOtaSession *session,
                                                   const std::function<QString()> &readiness)
 {
@@ -294,6 +298,7 @@ void UpgradeDialog::setControllerUpgradeContext(ControllerOtaSession *session,
     m_controllerReadiness = readiness;
 }
 
+// 显示普通状态或错误提示。
 void UpgradeDialog::showStatus(const QString &message, bool error)
 {
     m_statusLabel->setText(message);
@@ -301,6 +306,7 @@ void UpgradeDialog::showStatus(const QString &message, bool error)
                                        : "color: #3F6D80; font-size: 14px;");
 }
 
+// 根据当前任务刷新界面控件的可操作状态。
 void UpgradeDialog::setBusy(bool busy)
 {
     m_busy = busy;
@@ -318,11 +324,12 @@ void UpgradeDialog::setBusy(bool busy)
     m_stopDownloadButton->setVisible(downloading);
     m_pauseDownloadButton->setEnabled(downloading && !m_choosingLocalFile);
     m_stopDownloadButton->setEnabled(downloading && !m_choosingLocalFile);
-    m_pauseDownloadButton->setText(m_downloadState == DownloadPaused ? "继续下载" : "暂停下载");
+    m_pauseDownloadButton->setText(m_downloadState == DownloadPaused ? Language::text("继续下载") : Language::text("暂停下载"));
     m_masterUpgradeButton->setEnabled(!busy);
     m_slaveUpgradeButton->setEnabled(!busy);
 }
 
+// 读取安装服务保存的上次升级结果。
 void UpgradeDialog::loadLastStatus()
 {
     QFile file(kStatusFile);
@@ -331,14 +338,15 @@ void UpgradeDialog::loadLastStatus()
     const QString phase = state.value("state").toString();
     const QString version = state.value("version").toString();
     if (phase == "installed") {
-        showStatus(QString("上次升级：%1（%2）").arg(state.value("message").toString(), version));
+        showStatus(Language::text("上次升级：%1（%2）").arg(Language::serviceMessage(state.value("message").toString()), version));
     } else if (phase == "failed") {
-        showStatus(QString("上次升级失败：%1").arg(state.value("message").toString()), true);
+        showStatus(Language::text("上次升级失败：%1").arg(Language::serviceMessage(state.value("message").toString())), true);
     } else if (phase == "installing") {
-        showStatus("上次安装正在进行或被中断，请稍后检查安装状态。", true);
+        showStatus(Language::text("上次安装正在进行或被中断，请稍后检查安装状态。"), true);
     }
 }
 
+// 选择本地升级包，同时协调已有下载，避免重复弹出文件窗口。
 void UpgradeDialog::chooseFile()
 {
     if (m_choosingLocalFile || (m_busy && !m_checkingRelease && m_downloadState == DownloadIdle)) return;
@@ -347,8 +355,9 @@ void UpgradeDialog::chooseFile()
     if (resumeAfterChoice) pauseDownload();
     setBusy(m_busy);
     if (m_checkingRelease) cancelReleaseLookup();
-    const QString path = QFileDialog::getOpenFileName(this, "选择 APP 升级包", QDir::homePath(),
-                                                      "Debian 安装包 (*.deb)");
+    const QString path = QFileDialog::getOpenFileName(this, Language::text("选择 APP 升级包"), QDir::homePath(),
+        Language::text("Debian 安装包 (*.deb)"), nullptr,
+        Language::englishFlag() ? QFileDialog::Options(QFileDialog::DontUseNativeDialog) : QFileDialog::Options());
     // Ignore delayed touch/click events from the tap that opened or dismissed
     // the native file chooser. Other upgrade controls are not blocked.
     QTimer::singleShot(400, this, [this] {
@@ -362,12 +371,12 @@ void UpgradeDialog::chooseFile()
     const QString signature = path + ".sig";
     if (isTemporaryDownload(path) || isTemporaryDownload(signature)) {
         if (resumeAfterChoice && m_downloadState == DownloadPaused) resumeDownload();
-        showStatus("请选择本地或 U 盘里的完整安装包，不能选择下载中的临时文件。", true);
+        showStatus(Language::text("请选择本地或 U 盘里的完整安装包，不能选择下载中的临时文件。"), true);
         return;
     }
     if (!QFileInfo(signature).isFile()) {
         if (resumeAfterChoice && m_downloadState == DownloadPaused) resumeDownload();
-        showStatus("找不到同目录下的签名文件：安装包名.deb.sig", true);
+        showStatus(Language::text("找不到同目录下的签名文件：安装包名.deb.sig"), true);
         return;
     }
     if (m_downloadState != DownloadIdle) stopDownload();
@@ -376,18 +385,19 @@ void UpgradeDialog::chooseFile()
     m_packageLabel->setText(QFileInfo(path).fileName());
     m_progress->setValue(0);
     setBusy(m_busy);
-    showStatus("已选择安装包和签名，点击“校验并安装”。");
+    showStatus(Language::text("已选择安装包和签名，点击“校验并安装”。"));
 }
 
+// 手动检查发布版本，结束后反馈结果。
 void UpgradeDialog::checkForUpdates()
 {
     clearAvailableUpdate();
     if (!m_urlEdit->text().trimmed().isEmpty()) {
-        showStatus("检查更新使用默认更新源，请先清空自定义地址。", true);
+        showStatus(Language::text("检查更新使用默认更新源，请先清空自定义地址。"), true);
         return;
     }
     if (m_installedVersion.isEmpty()) {
-        showStatus("无法读取当前安装版本，无法检查更新。", true);
+        showStatus(Language::text("无法读取当前安装版本，无法检查更新。"), true);
         return;
     }
     m_checkingRelease = true;
@@ -395,6 +405,7 @@ void UpgradeDialog::checkForUpdates()
     startReleaseLookup();
 }
 
+// 在条件允许时启动后台版本检查。
 bool UpgradeDialog::startAutomaticCheck()
 {
     if (m_busy || m_choosingLocalFile || m_installedVersion.isEmpty()) return false;
@@ -406,17 +417,20 @@ bool UpgradeDialog::startAutomaticCheck()
     return true;
 }
 
+// 判断已查询到的版本是否满足下载条件。
 bool UpgradeDialog::hasAvailableUpdate(const QString &version) const
 {
     return !m_availablePackageUrl.isEmpty() &&
            (version.isEmpty() || version == m_availableVersion);
 }
 
+// 开始下载已确认可用的新版本。
 void UpgradeDialog::downloadAvailableUpdate()
 {
     if (!m_busy) downloadPackage();
 }
 
+// 从已查询的发布信息启动下载。
 void UpgradeDialog::downloadPackage()
 {
     if (m_availablePackageUrl.isEmpty()) return;
@@ -424,13 +438,14 @@ void UpgradeDialog::downloadPackage()
                          m_availablePackageFallbackUrl, m_availableSignatureFallbackUrl);
 }
 
+// 根据用户输入的地址启动下载。
 void UpgradeDialog::downloadCustomPackage()
 {
     const QString customAddress = m_urlEdit->text().trimmed();
     const QUrl url(customAddress);
     if (!url.isValid() || (url.scheme() != "https" && url.scheme() != "http") ||
         url.host().isEmpty() || !url.path().endsWith(".deb", Qt::CaseInsensitive)) {
-        showStatus("请输入以 .deb 结尾的 HTTP 或 HTTPS 下载地址。", true);
+        showStatus(Language::text("请输入以 .deb 结尾的 HTTP 或 HTTPS 下载地址。"), true);
         return;
     }
     QUrl signatureUrl = url;
@@ -439,12 +454,13 @@ void UpgradeDialog::downloadCustomPackage()
     startPackageDownload(url, signatureUrl, QString());
 }
 
+// 准备临时文件和下载状态，先取得签名再下载安装包。
 void UpgradeDialog::startPackageDownload(const QUrl &url, const QUrl &signatureUrl,
                                          const QString &assetName, const QUrl &packageFallback,
                                          const QUrl &signatureFallback)
 {
     if (!m_tempDirectory.isValid()) {
-        showStatus("无法创建临时下载目录。", true);
+        showStatus(Language::text("无法创建临时下载目录。"), true);
         return;
     }
     if (m_busy) return;
@@ -461,8 +477,8 @@ void UpgradeDialog::startPackageDownload(const QUrl &url, const QUrl &signatureU
     m_downloadPackageUrl = url;
     m_downloadPackageFallbackUrl = packageFallback;
     m_downloadSignatureFallbackUrl = signatureFallback;
-    m_packageLabel->setText(assetName.isEmpty() ? QStringLiteral("正在下载升级包…")
-                                               : QStringLiteral("正在下载：") + assetName);
+    m_packageLabel->setText(assetName.isEmpty() ? Language::text("正在下载升级包…")
+                                               : Language::text("正在下载：") + assetName);
     setBusy(true);
     m_progress->setRange(0, 100);
     m_progress->setValue(0);
@@ -473,6 +489,7 @@ void UpgradeDialog::startPackageDownload(const QUrl &url, const QUrl &signatureU
     startDownload(signatureUrl, m_downloadSignaturePath, true);
 }
 
+// 清除上次查询得到的可下载版本信息。
 void UpgradeDialog::clearAvailableUpdate()
 {
     m_availablePackageUrl = QUrl();
@@ -485,13 +502,14 @@ void UpgradeDialog::clearAvailableUpdate()
     m_downloadButton->setEnabled(false);
 }
 
+// 请求发布信息并启动查询超时处理。
 void UpgradeDialog::startReleaseLookup()
 {
     m_releaseMetadata.clear();
     m_downloadError.clear();
     m_downloadTimedOut = false;
     m_progress->setRange(0, 0);
-    showStatus("正在查询最新版本，也可选择本地升级包。");
+    showStatus(Language::text("正在查询最新版本，也可选择本地升级包。"));
     QNetworkRequest request{QUrl(QString::fromLatin1(kLatestReleaseApiUrl))};
     request.setRawHeader("User-Agent", "electricseeding-updater");
     request.setRawHeader("Accept", "application/vnd.github+json");
@@ -503,6 +521,7 @@ void UpgradeDialog::startReleaseLookup()
     m_timeout.start(60000);
 }
 
+// 取消当前发布查询，释放网络请求。
 void UpgradeDialog::cancelReleaseLookup()
 {
     if (!m_checkingRelease) return;
@@ -534,10 +553,11 @@ void UpgradeDialog::cancelReleaseLookup()
     clearAvailableUpdate();
     const bool automatic = m_automaticCheck;
     m_automaticCheck = false;
-    finishReleaseCheck("已暂停检查更新，可选择本地升级包。");
+    finishReleaseCheck(Language::text("已暂停检查更新，可选择本地升级包。"));
     if (automatic) emit automaticCheckFinished(QString(), true);
 }
 
+// 结束版本查询并通知界面或后台检测器。
 void UpgradeDialog::finishReleaseCheck(const QString &message, bool error)
 {
     m_checkingRelease = false;
@@ -551,18 +571,20 @@ void UpgradeDialog::finishReleaseCheck(const QString &message, bool error)
     }
 }
 
+// 分段读取发布元数据并限制数据大小。
 void UpgradeDialog::readReleaseMetadata()
 {
     if (!m_reply) return;
     m_releaseMetadata += m_reply->readAll();
     if (m_releaseMetadata.size() > kMaxReleaseMetadataBytes) {
-        m_downloadError = "发布版本信息过大。";
+        m_downloadError = Language::text("发布版本信息过大。");
         m_reply->abort();
         return;
     }
     m_timeout.start(60000);
 }
 
+// 解析发布资产，校验下载地址并比较 Debian 版本。
 void UpgradeDialog::finishReleaseLookup()
 {
     if (!m_reply) return;
@@ -575,7 +597,7 @@ void UpgradeDialog::finishReleaseLookup()
         ? finished->errorString() : m_downloadError;
     finished->deleteLater();
     if (!failure.isEmpty()) {
-        finishReleaseCheck("查询最新版本失败：" + failure, true);
+        finishReleaseCheck(Language::text("查询最新版本失败：") + failure, true);
         return;
     }
 
@@ -583,7 +605,7 @@ void UpgradeDialog::finishReleaseLookup()
     const QJsonDocument document = QJsonDocument::fromJson(m_releaseMetadata, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject() ||
         !document.object().value("assets").isArray()) {
-        finishReleaseCheck("最新发布版本信息无效，请稍后重试。", true);
+        finishReleaseCheck(Language::text("最新发布版本信息无效，请稍后重试。"), true);
         return;
     }
     const QRegularExpression versionedAsset(
@@ -604,23 +626,23 @@ void UpgradeDialog::finishReleaseLookup()
     QString error;
     QString selectedName;
     if (versionedNames.size() > 1) {
-        error = "最新发布中有多个 ARM64 升级包，请只保留一个版本的安装包。";
+        error = Language::text("最新发布中有多个 ARM64 升级包，请只保留一个版本的安装包。");
     } else if (versionedNames.size() == 1) {
         selectedName = versionedNames.first();
     } else if (assets.contains(QString::fromLatin1(kLegacyAssetName))) {
         selectedName = QString::fromLatin1(kLegacyAssetName);
     } else {
-        error = "最新发布中没有找到 ARM64 升级包。";
+        error = Language::text("最新发布中没有找到 ARM64 升级包。");
     }
     const QUrl packageBrowserUrl = assets.value(selectedName);
     const QUrl signatureBrowserUrl = assets.value(selectedName + ".sig");
     if (error.isEmpty() && !assets.contains(selectedName + ".sig")) {
-        error = "最新发布缺少对应的 .deb.sig 签名文件。";
+        error = Language::text("最新发布缺少对应的 .deb.sig 签名文件。");
     }
     if (error.isEmpty() &&
         (!packageBrowserUrl.isValid() || packageBrowserUrl.scheme() != "https" || packageBrowserUrl.host().isEmpty() ||
          !signatureBrowserUrl.isValid() || signatureBrowserUrl.scheme() != "https" || signatureBrowserUrl.host().isEmpty())) {
-        error = "最新发布中的下载地址无效。";
+        error = Language::text("最新发布中的下载地址无效。");
     }
     if (!error.isEmpty()) {
         finishReleaseCheck(error, true);
@@ -638,7 +660,7 @@ void UpgradeDialog::finishReleaseLookup()
     }
     const QRegularExpression validVersion(QStringLiteral("^[0-9][A-Za-z0-9.+~:-]*$"));
     if (latestVersion.size() > 128 || !validVersion.match(latestVersion).hasMatch()) {
-        finishReleaseCheck("无法识别最新发布的版本号，请检查发布标签和文件名。", true);
+        finishReleaseCheck(Language::text("无法识别最新发布的版本号，请检查发布标签和文件名。"), true);
         return;
     }
     // Do not block the control UI while comparing Debian package versions.
@@ -650,7 +672,7 @@ void UpgradeDialog::finishReleaseLookup()
         m_versionComparison.clear();
         comparison->deleteLater();
         if (exitStatus != QProcess::NormalExit || (exitCode != 0 && exitCode != 1)) {
-            finishReleaseCheck("无法比较版本，请检查系统的软件包管理器。", true);
+            finishReleaseCheck(Language::text("无法比较版本，请检查系统的软件包管理器。"), true);
         } else if (exitCode == 0) {
             m_availablePackageUrl = packageUrl;
             m_availableSignatureUrl = signatureUrl;
@@ -659,16 +681,16 @@ void UpgradeDialog::finishReleaseLookup()
             m_availableAssetName = selectedName;
             m_availableVersion = latestVersion;
             m_downloadButton->setVisible(true);
-            finishReleaseCheck(QString("发现新版本 %1，可点击“下载更新”。").arg(latestVersion));
+            finishReleaseCheck(Language::text("发现新版本 %1，可点击“下载更新”。").arg(latestVersion));
         } else {
-            finishReleaseCheck(QString("当前已是最新版本（%1）。").arg(m_installedVersion));
+            finishReleaseCheck(Language::text("当前已是最新版本（%1）。").arg(m_installedVersion));
         }
     });
     connect(comparison, &QProcess::errorOccurred, this, [this, comparison](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             m_versionComparison.clear();
             comparison->deleteLater();
-            finishReleaseCheck("无法比较版本，请检查系统的软件包管理器。", true);
+            finishReleaseCheck(Language::text("无法比较版本，请检查系统的软件包管理器。"), true);
         }
     });
     QTimer::singleShot(1500, comparison, [comparison] {
@@ -677,6 +699,7 @@ void UpgradeDialog::finishReleaseLookup()
     comparison->start("/usr/bin/dpkg", {"--compare-versions", latestVersion, "gt", m_installedVersion});
 }
 
+// 创建文件下载请求；支持签名、安装包和恢复下载。
 void UpgradeDialog::startDownload(const QUrl &url, const QString &path, bool signature, bool resume)
 {
     m_currentDownloadUrl = url;
@@ -703,7 +726,7 @@ void UpgradeDialog::startDownload(const QUrl &url, const QString &path, bool sig
         m_progress->setRange(0, 100);
         m_progress->setValue(0);
         setBusy(false);
-        showStatus("无法保存下载文件，请检查存储空间。", true);
+        showStatus(Language::text("无法保存下载文件，请检查存储空间。"), true);
         return;
     }
     QNetworkRequest request(url);
@@ -729,7 +752,7 @@ void UpgradeDialog::startDownload(const QUrl &url, const QString &path, bool sig
             const QByteArray type = currentReply->rawHeader("Content-Type").toLower();
             if (assetApi && type.startsWith("application/json")) {
                 m_downloadApiMetadata = true;
-                m_downloadError = "下载接口返回了发布信息而不是文件";
+                m_downloadError = Language::text("下载接口返回了发布信息而不是文件");
                 currentReply->abort();
                 return;
             }
@@ -749,7 +772,7 @@ void UpgradeDialog::startDownload(const QUrl &url, const QString &path, bool sig
             const qint64 elapsed = m_downloadElapsed.elapsed();
             if (received > 0 && elapsed >= 500) {
                 const double rate = double(received) * 1000.0 / double(elapsed) / 1024.0;
-                showStatus(QString("正在下载升级包：%1 / %2 MB，平均 %3 KB/s")
+                showStatus(Language::text("正在下载升级包：%1 / %2 MB，平均 %3 KB/s")
                            .arg(completed / 1048576.0, 0, 'f', 1)
                            .arg(fullSize / 1048576.0, 0, 'f', 1)
                            .arg(rate, 0, 'f', 0));
@@ -759,12 +782,14 @@ void UpgradeDialog::startDownload(const QUrl &url, const QString &path, bool sig
         }
     });
     m_timeout.start(kDownloadConnectTimeoutMs);
-    if (canResume) showStatus(signature ? "正在继续下载签名文件…" : "正在继续下载升级包…");
+    if (canResume) showStatus(signature ? Language::text("正在继续下载签名文件…") : Language::text("正在继续下载升级包…"));
     else if (resume && existingBytes > 0)
-        showStatus("服务器未提供可靠的续传标识，正在重新下载当前文件。");
-    else showStatus(signature ? "正在下载签名文件…" : "正在下载升级包…");
+        showStatus(Language::text("服务器未提供可靠的续传标识，正在重新下载当前文件。"));
+    else showStatus(signature ? Language::text("正在下载签名文件…") : Language::text("正在下载升级包…"));
 }
 
+// 检查 HTTP 状态及续传条件，避免将不匹配的数据拼接到旧文件。
+// 续传必须匹配响应范围和校验标识；服务端不支持时从头下载。
 bool UpgradeDialog::prepareDownloadResponse()
 {
     if (!m_reply || m_responseChecked) return m_reply && m_responseChecked;
@@ -788,25 +813,25 @@ bool UpgradeDialog::prepareDownloadResponse()
         if (m_requestOffset <= 0 || !match.hasMatch() || !startOk || !endOk || !totalOk ||
             start != m_requestOffset || end < start || total <= end || end != total - 1 || total > limit ||
             !strongEtag || etag != m_resumeValidator)
-            return reject("服务器返回的续传信息不一致，请重新下载。");
+            return reject(Language::text("服务器返回的续传信息不一致，请重新下载。"));
         const QByteArray length = m_reply->rawHeader("Content-Length");
         if (!length.isEmpty()) {
             bool ok = false;
             const qint64 count = length.toLongLong(&ok);
             if (!ok || count != end - start + 1)
-                return reject("服务器返回的续传长度不一致，请重新下载。");
+                return reject(Language::text("服务器返回的续传长度不一致，请重新下载。"));
         }
         m_expectedDownloadBytes = total;
     } else {
         if (m_requestOffset > 0) {
             // Some servers ignore Range/If-Range. Never append their full response.
             if (!m_downloadFile.resize(0) || !m_downloadFile.seek(0))
-                return reject("无法重新保存下载文件，请检查存储空间。");
+                return reject(Language::text("无法重新保存下载文件，请检查存储空间。"));
             m_requestOffset = 0;
             m_downloadedBytes = 0;
             m_progress->setRange(0, 100);
             m_progress->setValue(0);
-            showStatus("服务器不支持续传，正在重新下载当前文件。");
+            showStatus(Language::text("服务器不支持续传，正在重新下载当前文件。"));
         }
         m_resumeValidator = strongEtag ? etag : QByteArray();
         const QByteArray length = m_reply->rawHeader("Content-Length");
@@ -814,7 +839,7 @@ bool UpgradeDialog::prepareDownloadResponse()
             bool ok = false;
             const qint64 count = length.toLongLong(&ok);
             if (!ok || count < 0 || count > limit)
-                return reject("下载文件超过大小限制或长度无效。");
+                return reject(Language::text("下载文件超过大小限制或长度无效。"));
             m_expectedDownloadBytes = count;
         }
     }
@@ -822,6 +847,7 @@ bool UpgradeDialog::prepareDownloadResponse()
     return true;
 }
 
+// 将收到的网络数据写入临时文件并处理写入错误。
 void UpgradeDialog::readDownload()
 {
     if (!m_reply || !prepareDownloadResponse()) return;
@@ -830,12 +856,12 @@ void UpgradeDialog::readDownload()
     const qint64 limit = m_downloadingSignature ? kMaxSignatureBytes : kMaxPackageBytes;
     if (bytes.size() > limit - m_downloadedBytes ||
         (m_expectedDownloadBytes >= 0 && bytes.size() > m_expectedDownloadBytes - m_downloadedBytes)) {
-        m_downloadError = "下载文件超过大小限制或服务器声明的长度。";
+        m_downloadError = Language::text("下载文件超过大小限制或服务器声明的长度。");
         m_reply->abort();
         return;
     }
     if (m_downloadFile.write(bytes) != bytes.size()) {
-        m_downloadError = "写入下载文件失败，请检查存储空间。";
+        m_downloadError = Language::text("写入下载文件失败，请检查存储空间。");
         m_reply->abort();
         return;
     }
@@ -843,6 +869,7 @@ void UpgradeDialog::readDownload()
     m_timeout.start(kDownloadIdleTimeoutMs);
 }
 
+// 处理下载完成、错误、重试和备用地址，以及签名到安装包的阶段切换。
 void UpgradeDialog::finishDownload()
 {
     if (!m_reply) return;
@@ -850,7 +877,7 @@ void UpgradeDialog::finishDownload()
     if (!m_reply) return;
     m_timeout.stop();
     if (m_downloadFile.isOpen() && !m_downloadFile.flush() && m_downloadError.isEmpty())
-        m_downloadError = "写入下载文件失败，请检查存储空间。";
+        m_downloadError = Language::text("写入下载文件失败，请检查存储空间。");
     m_downloadFile.close();
     QNetworkReply *finished = m_reply;
     m_reply = nullptr;
@@ -861,15 +888,15 @@ void UpgradeDialog::finishDownload()
     finished->deleteLater();
     if (httpStatus == 416 && m_requestOffset > 0) {
         m_resumeValidator.clear();
-        showStatus("服务器无法继续传输，正在重新下载当前文件。");
+        showStatus(Language::text("服务器无法继续传输，正在重新下载当前文件。"));
         startDownload(m_currentDownloadUrl, m_currentDownloadPath, m_downloadingSignature);
         return;
     }
     const bool incomplete = failure.isEmpty() && m_expectedDownloadBytes >= 0 &&
                             m_downloadedBytes != m_expectedDownloadBytes;
-    if (incomplete) failure = "下载文件不完整";
+    if (incomplete) failure = Language::text("下载文件不完整");
     if (failure.isEmpty() && (!m_responseChecked || (httpStatus != 200 && httpStatus != 206)))
-        failure = QString("服务器返回无效响应（HTTP %1）").arg(httpStatus);
+        failure = Language::text("服务器返回无效响应（HTTP %1）").arg(httpStatus);
     if (!failure.isEmpty() || m_downloadedBytes == 0) {
         const QUrl fallback = m_downloadingSignature ? m_downloadSignatureFallbackUrl
                                                       : m_downloadPackageFallbackUrl;
@@ -892,9 +919,9 @@ void UpgradeDialog::finishDownload()
             m_resumeValidator.clear();
             QFile::remove(path);
             if (!signature) m_progress->setValue(0);
-            showStatus(QString(switchToFallback ? "下载%1中断，正在切换备用地址（%2/%3）…"
-                                                : "下载%1中断，正在重试（%2/%3）…")
-                           .arg(signature ? "签名" : "升级包").arg(attempt).arg(kMaximumDownloadRetries));
+            showStatus(QString(switchToFallback ? Language::text("下载%1中断，正在切换备用地址（%2/%3）…")
+                                                : Language::text("下载%1中断，正在重试（%2/%3）…"))
+                           .arg(signature ? Language::text("签名") : Language::text("升级包")).arg(attempt).arg(kMaximumDownloadRetries));
             const quint64 generation = m_downloadGeneration;
             QTimer::singleShot(attempt * 1000, this, [this, url, path, signature, attempt, generation] {
                 if (m_downloadState == DownloadActive && generation == m_downloadGeneration &&
@@ -903,7 +930,7 @@ void UpgradeDialog::finishDownload()
             });
             return;
         }
-        const QString phase = m_downloadingSignature ? "签名" : "升级包";
+        const QString phase = m_downloadingSignature ? Language::text("签名") : Language::text("升级包");
         m_downloadState = DownloadIdle;
         ++m_downloadGeneration;
         discardDownloadFiles();
@@ -911,8 +938,8 @@ void UpgradeDialog::finishDownload()
         m_progress->setRange(0, 100);
         m_progress->setValue(0);
         setBusy(false);
-        showStatus("下载" + phase + "失败：" +
-                   (failure.isEmpty() ? QStringLiteral("文件为空") : failure), true);
+        showStatus(Language::text("下载") + phase + Language::text("失败：") +
+                   (failure.isEmpty() ? Language::text("文件为空") : failure), true);
         return;
     }
     if (m_downloadingSignature) {
@@ -929,15 +956,16 @@ void UpgradeDialog::finishDownload()
     m_previousPackageLabel.clear();
     m_downloadState = DownloadIdle;
     ++m_downloadGeneration;
-    m_packageLabel->setText(m_assetName.isEmpty() ? QStringLiteral("已下载升级包和签名")
-                                                : QStringLiteral("已下载：") + m_assetName);
+    m_packageLabel->setText(m_assetName.isEmpty() ? Language::text("已下载升级包和签名")
+                                                : Language::text("已下载：") + m_assetName);
     m_progress->setRange(0, 100);
     m_progress->setValue(100);
     clearAvailableUpdate();
     setBusy(false);
-    showStatus("下载完成，点击“校验并安装”。");
+    showStatus(Language::text("下载完成，点击“校验并安装”。"));
 }
 
+// 暂停当前下载并保留可恢复的数据。
 void UpgradeDialog::pauseDownload()
 {
     if (m_downloadState != DownloadActive) return;
@@ -952,7 +980,7 @@ void UpgradeDialog::pauseDownload()
     }
     if (m_downloadFile.isOpen() && !m_downloadFile.flush()) {
         stopDownload();
-        showStatus("保存下载进度失败，请检查存储空间。", true);
+        showStatus(Language::text("保存下载进度失败，请检查存储空间。"), true);
         return;
     }
     m_downloadFile.close();
@@ -962,9 +990,10 @@ void UpgradeDialog::pauseDownload()
         m_progress->setValue(0);
     }
     setBusy(true);
-    showStatus("下载已暂停，可继续下载、停止下载或选择本地文件。");
+    showStatus(Language::text("下载已暂停，可继续下载、停止下载或选择本地文件。"));
 }
 
+// 使用保存的下载信息恢复下载。
 void UpgradeDialog::resumeDownload()
 {
     if (m_downloadState != DownloadPaused) return;
@@ -974,6 +1003,7 @@ void UpgradeDialog::resumeDownload()
     startDownload(m_currentDownloadUrl, m_currentDownloadPath, m_downloadingSignature, true);
 }
 
+// 停止下载并清理此次下载状态。
 void UpgradeDialog::stopDownload()
 {
     if (m_downloadState == DownloadIdle) return;
@@ -993,9 +1023,10 @@ void UpgradeDialog::stopDownload()
     m_progress->setRange(0, 100);
     m_progress->setValue(0);
     setBusy(false);
-    showStatus("下载已停止，可选择本地文件或重新下载。");
+    showStatus(Language::text("下载已停止，可选择本地文件或重新下载。"));
 }
 
+// 清除本次下载的临时文件。
 void UpgradeDialog::discardDownloadFiles()
 {
     // Only delete the paths created for this download; never the selected local file.
@@ -1006,17 +1037,19 @@ void UpgradeDialog::discardDownloadFiles()
     m_resumeValidator.clear();
 }
 
+// 下载取消或失败后恢复之前选择的本地文件。
 void UpgradeDialog::restorePreviousSelection()
 {
     m_packagePath = m_previousPackagePath;
     m_signaturePath = m_previousSignaturePath;
-    m_packageLabel->setText(m_packagePath.isEmpty() ? QStringLiteral("尚未选择升级包")
+    m_packageLabel->setText(m_packagePath.isEmpty() ? Language::text("尚未选择升级包")
                                                     : m_previousPackageLabel);
     m_previousPackagePath.clear();
     m_previousSignaturePath.clear();
     m_previousPackageLabel.clear();
 }
 
+// 判断文件是否属于下载流程的临时文件。
 bool UpgradeDialog::isTemporaryDownload(const QString &path) const
 {
     if (path.isEmpty() || !m_tempDirectory.isValid()) return false;
@@ -1026,26 +1059,29 @@ bool UpgradeDialog::isTemporaryDownload(const QString &path) const
     return !base.isEmpty() && actual.startsWith(base + QDir::separator());
 }
 
+// 检查机器状态并向特权安装服务提交升级请求。
+// 界面提交路径和安全状态；签名、版本及架构由特权安装服务核验。
 void UpgradeDialog::beginInstall()
 {
     if (m_busy || m_packagePath.isEmpty()) return;
     if (m_isMachineWorking && m_isMachineWorking()) {
-        showStatus("设备仍在作业或行驶，请停机后再升级。", true);
+        showStatus(Language::text("设备仍在作业或行驶，请停机后再升级。"), true);
         return;
     }
-    const auto answer = QMessageBox::question(this, "确认 APP 升级",
-        "升级会关闭 APP 并暂时中断控制器通信，安装后将尝试重新打开。"
-        "请确认设备已安全停机、供电稳定，安装期间不要断电。\n\n确定继续吗？",
+    const auto answer = QMessageBox::question(this, Language::text("确认 APP 升级"),
+        Language::text("升级会关闭 APP 并暂时中断控制器通信，安装后将尝试重新打开。"
+        "请确认设备已安全停机、供电稳定，安装期间不要断电。\n\n确定继续吗？"),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (answer != QMessageBox::Yes) return;
     m_serviceBuffer.clear();
     setBusy(true);
-    showStatus("正在验证升级包，请稍候…");
+    showStatus(Language::text("正在验证升级包，请稍候…"));
     m_socket.abort();
     m_socket.connectToServer(kUpdateSocket);
     m_timeout.start(120000);
 }
 
+// 读取安装服务应答，并在请求被接受后处理 APP 退出。
 void UpgradeDialog::handleServiceReply()
 {
     m_serviceBuffer += m_socket.readAll();
@@ -1053,7 +1089,7 @@ void UpgradeDialog::handleServiceReply()
         m_socket.abort();
         m_timeout.stop();
         setBusy(false);
-        showStatus("升级服务返回的数据无效。", true);
+        showStatus(Language::text("升级服务返回的数据无效。"), true);
         return;
     }
     const int end = m_serviceBuffer.indexOf('\n');
@@ -1064,17 +1100,17 @@ void UpgradeDialog::handleServiceReply()
     if (error.error != QJsonParseError::NoError || !response.isObject()) {
         m_socket.disconnectFromServer();
         setBusy(false);
-        showStatus("升级服务返回的数据无效。", true);
+        showStatus(Language::text("升级服务返回的数据无效。"), true);
         return;
     }
     const QJsonObject data = response.object();
     if (!data.value("ok").toBool()) {
         m_socket.disconnectFromServer();
         setBusy(false);
-        showStatus(data.value("message").toString("升级包校验失败。"), true);
+        showStatus(Language::serviceMessage(data.value("message").toString(Language::text("升级包校验失败。"))), true);
         return;
     }
-    showStatus("校验通过，正在关闭 APP 并安装，请勿断电。");
+    showStatus(Language::text("校验通过，正在关闭 APP 并安装，请勿断电。"));
     m_socket.disconnectFromServer();
     emit installStarted();
 }

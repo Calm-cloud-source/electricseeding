@@ -1,3 +1,4 @@
+// 说明：检查控制器 OTA 构帧、阶段转换及异常应答。
 #include "controllerotaprotocol.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>

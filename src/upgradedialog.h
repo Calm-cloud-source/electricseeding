@@ -1,3 +1,4 @@
+// 模块说明：APP 升级检查、下载、本地文件选择与安装请求界面。
 #ifndef UPGRADEDIALOG_H
 #define UPGRADEDIALOG_H
 

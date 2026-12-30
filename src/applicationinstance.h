@@ -1,3 +1,4 @@
+// 模块说明：应用单实例锁与本地激活通知，避免重复启动产生多个控制界面。
 #ifndef APPLICATIONINSTANCE_H
 #define APPLICATIONINSTANCE_H
 

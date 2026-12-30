@@ -1,3 +1,4 @@
+# 说明：构建 speed_page 相关的独立测试程序。
 cmake_minimum_required(VERSION 3.16)
 project(speed_page_test LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 11)

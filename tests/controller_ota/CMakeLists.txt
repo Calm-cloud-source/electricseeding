@@ -1,3 +1,4 @@
+# 说明：构建 controller_ota 相关的独立测试程序。
 cmake_minimum_required(VERSION 3.16)
 project(controller_ota_test LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 11)

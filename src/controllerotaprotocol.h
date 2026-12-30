@@ -1,3 +1,4 @@
+// 模块说明：控制器 CAN OTA 报文编解码及升级协议状态机。
 #ifndef CONTROLLEROTAPROTOCOL_H
 #define CONTROLLEROTAPROTOCOL_H
 
@@ -8,6 +9,7 @@
 
 // Pure framing/response state machine. The transport is responsible for timeouts,
 // serialization and responding to a failed send. It never accesses CAN itself.
+// 此类只负责构帧和协议状态，不直接收发 CAN 或负责超时。
 class ControllerOtaProtocol
 {
 public:

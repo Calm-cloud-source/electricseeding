@@ -1,3 +1,4 @@
+# 说明：检查 DNS 回退的判断、应答解析及网络状态保护。
 import contextlib
 import importlib.util
 import io

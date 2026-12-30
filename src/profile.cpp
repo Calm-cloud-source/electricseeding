@@ -1,3 +1,4 @@
+// 模块说明：INI 格式的配置读取、类型转换和保存。
 // Profile.cpp
 #include "profile.h"
 
@@ -10,11 +11,13 @@
 #include <sstream>
 #include <spdlog/spdlog.h>
 
+// 取得共享配置对象。
 Profile& Profile::get_instance() {
     static Profile instance;
     return instance;
 }
 
+// 解析配置文件并载入各节的键值。
 bool Profile::load(const std::string& filename) {
     std::ifstream file(filename);
     if (!file.is_open()) {
@@ -56,6 +59,7 @@ bool Profile::load(const std::string& filename) {
     return true;
 }
 
+// 将当前配置写回文件。
 bool Profile::save(const std::string& filename) const {
     errno = 0;
     std::ofstream file(filename);
@@ -90,6 +94,7 @@ bool Profile::save(const std::string& filename) const {
     return true;
 }
 
+// 保存字符串配置；其后的类型接口共用相同存储。
 void Profile::set_string(const std::string& section_name, const std::string& key, const std::string& value) {
     sections[section_name][key] = value;
 }
@@ -115,6 +120,7 @@ void Profile::set_int_vector(const std::string& section_name, const std::string&
     sections[section_name][key] = value_str;
 }
 
+// 读取字符串配置；缺失时返回调用方提供的默认值。
 std::string Profile::get_string(const std::string& section_name, const std::string& key, const std::string& default_value) const {
     std::unordered_map<std::string, std::unordered_map<std::string, std::string>>::const_iterator section_it = sections.find(section_name);
     if (section_it == sections.end()) {
@@ -166,6 +172,7 @@ double Profile::get_double(const std::string& section_name, const std::string& k
     }
 }
 
+// 解析整数列表，遇到无效数据时使用默认值。
 std::vector<int> Profile::get_int_vector(const std::string& section_name, const std::string& key, const std::vector<int>& default_value) const {
     std::string value_str = get_string(section_name, key, "");
     if (value_str.empty()) {
@@ -190,6 +197,7 @@ std::vector<int> Profile::get_int_vector(const std::string& section_name, const 
     return result;
 }
 
+// 删除指定配置项。
 bool Profile::remove_key(const std::string& section_name, const std::string& key) {
     std::unordered_map<std::string, std::unordered_map<std::string, std::string>>::iterator section_it = sections.find(section_name);
     if (section_it == sections.end()) {
@@ -198,14 +206,17 @@ bool Profile::remove_key(const std::string& section_name, const std::string& key
     return section_it->second.erase(key) > 0;
 }
 
+// 删除整个配置节。
 bool Profile::remove_section(const std::string& section_name) {
     return sections.erase(section_name) > 0;
 }
 
+// 判断配置节是否存在。
 bool Profile::has_section(const std::string& section_name) const {
     return sections.find(section_name) != sections.end();
 }
 
+// 判断指定节中是否存在配置项。
 bool Profile::has_key(const std::string& section_name, const std::string& key) const {
     std::unordered_map<std::string, std::unordered_map<std::string, std::string>>::const_iterator section_it = sections.find(section_name);
     if (section_it == sections.end()) {
@@ -214,6 +225,7 @@ bool Profile::has_key(const std::string& section_name, const std::string& key) c
     return section_it->second.find(key) != section_it->second.end();
 }
 
+// 列出已有配置节。
 std::vector<std::string> Profile::get_sections() const {
     std::vector<std::string> result;
     result.reserve(sections.size());
@@ -226,6 +238,7 @@ std::vector<std::string> Profile::get_sections() const {
     return result;
 }
 
+// 列出指定节中的配置项。
 std::vector<std::string> Profile::get_keys(const std::string& section_name) const {
     std::vector<std::string> result;
     std::unordered_map<std::string, std::unordered_map<std::string, std::string>>::const_iterator section_it = sections.find(section_name);
@@ -240,11 +253,13 @@ std::vector<std::string> Profile::get_keys(const std::string& section_name) cons
     return result;
 }
 
+// 清空当前内存中的配置。
 void Profile::clear() {
     sections.clear();
     current_section.clear();
 }
 
+// 去除配置文本两端空白。
 void Profile::trim(std::string& str) {
     std::string::iterator first = std::find_if(str.begin(), str.end(),
                                                [](unsigned char ch) { return !std::isspace(ch); });
@@ -255,6 +270,7 @@ void Profile::trim(std::string& str) {
     str.erase(last.base(), str.end());
 }
 
+// 将文本转换为小写，供配置值比较使用。
 std::string Profile::to_lower(const std::string& str) {
     std::string result = str;
     std::transform(result.begin(), result.end(), result.begin(),

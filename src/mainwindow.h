@@ -1,3 +1,4 @@
+// 模块说明：连接各业务界面、CAN 通信、设备反馈与参数管理。
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 

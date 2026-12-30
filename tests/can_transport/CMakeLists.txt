@@ -1,3 +1,4 @@
+# 说明：构建 can_transport 相关的独立测试程序。
 cmake_minimum_required(VERSION 3.16)
 project(can_transport_test LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 11)

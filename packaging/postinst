@@ -1,4 +1,5 @@
 #!/bin/sh
+# 说明：安装或升级后设置权限、创建桌面入口并启用所需服务。
 set -eu
 
 if [ "$1" = configure ]; then

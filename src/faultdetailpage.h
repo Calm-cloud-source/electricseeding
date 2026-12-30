@@ -1,3 +1,4 @@
+// 模块说明：故障事件显示、历史列表和故障复位操作。
 #ifndef FAULTDETAILPAGE_H
 #define FAULTDETAILPAGE_H
 

@@ -1,3 +1,4 @@
+// 说明：为启动流程测试提供单实例辅助程序。
 #include "applicationinstance.h"
 #include <QCoreApplication>
 #include <QTextStream>

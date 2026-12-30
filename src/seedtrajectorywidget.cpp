@@ -1,3 +1,5 @@
+// 模块说明：根据设备状态和运动数据计算并绘制播种轨迹。
+#include "language.h"
 #include "seedtrajectorywidget.h"
 
 #include <QMouseEvent>
@@ -36,6 +38,7 @@ static bool isValidMeters(double value) {
 }
 
 // 着色器工具
+// 编译指定类型的 OpenGL 着色器并检查结果。
 GLuint SeedTrajectoryWidget::compileShader(GLenum type, const char* src) {
     GLuint shader = glCreateShader(type);
     glShaderSource(shader, 1, &src, nullptr);
@@ -51,6 +54,7 @@ GLuint SeedTrajectoryWidget::compileShader(GLenum type, const char* src) {
     return shader;
 }
 
+// 链接顶点和片段着色器，生成绘图程序。
 GLuint SeedTrajectoryWidget::linkProgram(const char* vsSrc, const char* fsSrc) {
     GLuint vs = compileShader(GL_VERTEX_SHADER, vsSrc);
     GLuint fs = compileShader(GL_FRAGMENT_SHADER, fsSrc);
@@ -205,6 +209,7 @@ void main() {
 )GLSL";
 
 
+// 初始化轨迹数据、颜色规则、控制按钮和刷新计时器。
 SeedTrajectoryWidget::SeedTrajectoryWidget(QWidget *parent)
     : QOpenGLWidget(parent)
 {
@@ -227,7 +232,7 @@ SeedTrajectoryWidget::SeedTrajectoryWidget(QWidget *parent)
     centerButton->setObjectName("centerVehicleButton");
     centerButton->setIcon(QIcon(":/images/location.png"));
     centerButton->setIconSize(QSize(24, 24));
-    centerButton->setAccessibleName("小车回中");
+    centerButton->setAccessibleName(Language::text("小车回中"));
     centerButton->setFixedSize(48, 40);
     centerButton->setCursor(Qt::PointingHandCursor);
     centerButton->setAttribute(Qt::WA_NoMousePropagation);
@@ -257,6 +262,7 @@ SeedTrajectoryWidget::~SeedTrajectoryWidget()
     }
 }
 
+// 应用轨迹颜色规则并保留默认颜色。
 void SeedTrajectoryWidget::setRules(const QVector<TrajectoryColorRule> &rules)
 {
     // 最后一项为兜底色；最多10条比较规则，始终保留调用方指定的兜底色。
@@ -265,6 +271,7 @@ void SeedTrajectoryWidget::setRules(const QVector<TrajectoryColorRule> &rules)
     update();
 }
 
+// 保存世界坐标中的播种点；缓存满时复用最早位置。
 void SeedTrajectoryWidget::appendWorldSeedPoint(double x, double y, int value, std::uint16_t code)
 {
     if (!isValidMeters(x) || !isValidMeters(y)) return;
@@ -292,6 +299,7 @@ void SeedTrajectoryWidget::appendWorldSeedPoint(double x, double y, int value, s
     seedsDirty_ = true;
 }
 
+// 先结算旧运动状态，再应用新的转向角。
 void SeedTrajectoryWidget::setSteeringRadians(double steeringRadians)
 {
     if (!std::isfinite(steeringRadians)) return;
@@ -301,12 +309,14 @@ void SeedTrajectoryWidget::setSteeringRadians(double steeringRadians)
     update();
 }
 
+// 切换轨迹区域边框样式。
 void SeedTrajectoryWidget::setRoundedFrameEnabled(bool enabled)
 {
     roundedFrameEnabled_ = enabled;
     update();
 }
 
+// 先结算旧速度，再更新速度与播种状态。
 void SeedTrajectoryWidget::setMotion(double moveSpeedMps, bool seeding)
 {
     if (!std::isfinite(moveSpeedMps)) return;
@@ -328,6 +338,7 @@ void SeedTrajectoryWidget::setMotion(double moveSpeedMps, bool seeding)
     update();
 }
 
+// 校验并更新行数、行距、株距，处理行数变化后的旧事件。
 void SeedTrajectoryWidget::setSeedingParameters(int rows, double rowSpacingMeters, double plantSpacingMeters)
 {
     if (rows < 1 || rows > 18 || !isValidMeters(rowSpacingMeters) || rowSpacingMeters <= 0
@@ -349,6 +360,7 @@ void SeedTrajectoryWidget::setSeedingParameters(int rows, double rowSpacingMeter
                  rows, rowSpacingMeters, plantSpacingMeters, seedingMask_);
 }
 
+// 更新允许产生轨迹点的行位图。
 void SeedTrajectoryWidget::setSeedingRows(std::uint32_t mask)
 {
     if (seedingMask_ == mask) return;
@@ -358,6 +370,7 @@ void SeedTrajectoryWidget::setSeedingRows(std::uint32_t mask)
                  seedingMask_, seedingRows_, seeding_, moveSpeedMps_);
 }
 
+// 按漏播或多播事件匹配颜色规则。
 std::uint16_t SeedTrajectoryWidget::colorIndexForValue(int value, std::uint16_t code) const
 {
     if (value == kNormalSeedPoint || (code != 0x0011 && code != 0x0012)) return normalColorIndex();
@@ -372,6 +385,7 @@ std::uint16_t SeedTrajectoryWidget::colorIndexForValue(int value, std::uint16_t 
     return normalColorIndex(); // 异常报文也没有匹配时，按正常点处理。
 }
 
+// 查找正常播种点颜色，缺省时使用备用颜色。
 std::uint16_t SeedTrajectoryWidget::normalColorIndex() const
 {
     const int ruleCount = qMin(kMaximumColorRules, qMax(0, rules_.size() - 1));
@@ -380,6 +394,7 @@ std::uint16_t SeedTrajectoryWidget::normalColorIndex() const
     return ruleCount; // 没有等于规则时，使用配置中的备用颜色。
 }
 
+// 对异常事件去重，在满足播种、行驶和行运行条件时画点。
 bool SeedTrajectoryWidget::markSeedingEvent(int row, std::uint8_t value, std::uint16_t code, std::uint8_t sequence)
 {
     if (row < 1 || row > seedingRows_) return false;
@@ -400,6 +415,7 @@ bool SeedTrajectoryWidget::markSeedingEvent(int row, std::uint8_t value, std::ui
     return true;
 }
 
+// 开始航向回正过程。
 void SeedTrajectoryWidget::resetHeading()
 {
     advanceMotion();
@@ -407,6 +423,7 @@ void SeedTrajectoryWidget::resetHeading()
     update();
 }
 
+// 让视角重新跟随车辆位置。
 void SeedTrajectoryWidget::followCar()
 {
     following_ = true;
@@ -416,6 +433,7 @@ void SeedTrajectoryWidget::followCar()
 }
 
 
+// 创建着色器、纹理和轨迹绘制所需的 GPU 资源。
 void SeedTrajectoryWidget::initializeGL()
 {
 
@@ -497,6 +515,7 @@ void SeedTrajectoryWidget::initializeGL()
     glReady_ = true;
 }
 
+// 按经过时间、速度和转向推进位置，并根据株距生成轨迹点。
 void SeedTrajectoryWidget::advanceMotion()
 {
     const double dt = frameClock_.isValid()
@@ -543,6 +562,7 @@ void SeedTrajectoryWidget::advanceMotion()
     carY_ = nextY;
     carHeading_ = std::remainder(carHeading_ + headingDelta, 2.0 * kPi);
 
+    // 只有播种状态且向前行驶时才按距离推算正常轨迹点。
     if (seeding_ && distance > 0.0) {
         // T=L/v，等价于每帧推进 distance/L 个下种周期。按实际跨过的株距补点，不依赖CAN包间隔。
         const double oldPhase = seedPhase_;
@@ -583,6 +603,7 @@ void SeedTrajectoryWidget::advanceMotion()
 
 }
 
+// 绘制网格、车辆和播种点，并更新必要的 GPU 数据。
 void SeedTrajectoryWidget::paintGL()
 {
     advanceMotion();
@@ -688,6 +709,7 @@ void SeedTrajectoryWidget::paintGL()
     }
 }
 
+// 开始处理用户拖动画面的操作。
 void SeedTrajectoryWidget::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
         dragging_ = true;
@@ -698,6 +720,7 @@ void SeedTrajectoryWidget::mousePressEvent(QMouseEvent* event) {
     }
 }
 
+// 根据拖动距离平移轨迹视图。
 void SeedTrajectoryWidget::mouseMoveEvent(QMouseEvent* event) {
     if (dragging_) {
         const QPoint delta = event->pos() - lastMouse_;
@@ -713,6 +736,7 @@ void SeedTrajectoryWidget::mouseMoveEvent(QMouseEvent* event) {
     }
 }
 
+// 结束当前视图拖动。
 void SeedTrajectoryWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
         dragging_ = false;
@@ -722,6 +746,7 @@ void SeedTrajectoryWidget::mouseReleaseEvent(QMouseEvent* event) {
     }
 }
 
+// 双击轨迹区域后恢复跟随车辆的视角。
 void SeedTrajectoryWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
         followCar();
@@ -731,6 +756,7 @@ void SeedTrajectoryWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     }
 }
 
+// 释放轨迹绘图使用的 OpenGL 资源。
 void SeedTrajectoryWidget::releaseGL() {
     if (!glReady_) return;
     if (gridVAO_) glDeleteVertexArrays(1, &gridVAO_);

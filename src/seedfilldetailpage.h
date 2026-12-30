@@ -1,3 +1,4 @@
+// 模块说明：充种操作、行状态及计时进度界面。
 #ifndef SEEDFILLDETAILPAGE_H
 #define SEEDFILLDETAILPAGE_H
 

@@ -1,3 +1,4 @@
+// 模块说明：播种参数编辑、触屏输入和参数保存请求。
 #ifndef PARAMETERPAGE_H
 #define PARAMETERPAGE_H
 

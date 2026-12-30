@@ -1,3 +1,4 @@
+// 模块说明：主界面、轨迹区域和各行电机卡片的显示与操作。
 #ifndef MAINCONTENTWIDGET_H
 #define MAINCONTENTWIDGET_H
 

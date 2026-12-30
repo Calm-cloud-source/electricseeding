@@ -1,3 +1,4 @@
+# 说明：构建 firmware_image 相关的独立测试程序。
 cmake_minimum_required(VERSION 3.16)
 project(firmware_image_test LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 11)

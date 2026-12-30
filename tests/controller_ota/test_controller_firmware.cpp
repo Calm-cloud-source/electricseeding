@@ -1,3 +1,4 @@
+// 说明：检查主控与分控固件地址、转换及内容标识。
 #include "controllerfirmware.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>

@@ -1,3 +1,4 @@
+# 说明：检查 NTP 时间解析、来源一致性及校时处理。
 import importlib.util
 import os
 import pathlib

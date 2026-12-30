@@ -1,3 +1,4 @@
+// 模块说明：根据设备状态和运动数据计算并绘制播种轨迹。
 #ifndef SEEDTRAJECTORYWIDGET_H
 #define SEEDTRAJECTORYWIDGET_H
 

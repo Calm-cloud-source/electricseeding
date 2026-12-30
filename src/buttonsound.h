@@ -1,3 +1,4 @@
+// 模块说明：按键音效的事件过滤、音效分类与播放。
 #pragma once
 
 #include <QObject>

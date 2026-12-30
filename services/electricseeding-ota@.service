@@ -1,3 +1,4 @@
+# 说明：由套接字激活的特权升级安装服务。
 [Unit]
 Description=Electric Seeding signed update worker
 

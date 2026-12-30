@@ -1,3 +1,5 @@
+// 模块说明：整机信息、作业统计和升级入口显示。
+#include "language.h"
 #include "infodetailpage.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -29,7 +31,7 @@ QLabel *addInfoCard(QVBoxLayout *layout,
     cardLayout->setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
     QLabel *titleLabel = new QLabel(title, card);
-    titleLabel->setFixedSize(66, 21);
+    titleLabel->setFixedSize(200, 21);
     titleLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     titleLabel->setStyleSheet(
         "background: transparent;"
@@ -117,6 +119,7 @@ QLabel *addInfoListItem(QVBoxLayout *layout,
 }
 }
 
+// 创建整机状态、工作参数和升级入口等信息区域。
 InfoDetailPage::InfoDetailPage(QWidget *parent)
     : QWidget(parent),
       m_widthValueLabel(nullptr),
@@ -157,9 +160,9 @@ InfoDetailPage::InfoDetailPage(QWidget *parent)
     titleLayout->setContentsMargins(16, 12, 16, 12);
     titleLayout->setSpacing(10);
 
-    QLabel *title = new QLabel("信息展示", titleBar);
+    QLabel *title = new QLabel(Language::text("信息展示"), titleBar);
     title->setObjectName("title");
-    title->setFixedSize(80, 28);
+    title->setFixedSize(100, 28);
     title->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     title->setStyleSheet(
         "#title {"
@@ -176,7 +179,7 @@ InfoDetailPage::InfoDetailPage(QWidget *parent)
     titleLayout->addStretch();
     QToolButton *upgradeButton = new QToolButton(titleBar);
     upgradeButton->setObjectName("upgradeCenterButton");
-    upgradeButton->setText("升级中心");
+    upgradeButton->setText(Language::text("升级中心"));
     upgradeButton->setFixedSize(84, 36);
     upgradeButton->setCursor(Qt::PointingHandCursor);
     upgradeButton->setStyleSheet(
@@ -224,13 +227,13 @@ InfoDetailPage::InfoDetailPage(QWidget *parent)
     contentLayout->setAlignment(Qt::AlignTop);
 
     m_widthValueLabel = addInfoCard(
-        contentLayout, contentArea, "widthCard", "幅宽(cm)", "widthValue");
+        contentLayout, contentArea, "widthCard", Language::text("幅宽(cm)"), "widthValue");
     contentLayout->addSpacing(4);
     m_rowCountValueLabel = addInfoCard(
-        contentLayout, contentArea, "rowCountCard", "行数", "rowCountValue");
+        contentLayout, contentArea, "rowCountCard", Language::text("行数"), "rowCountValue");
     contentLayout->addSpacing(4);
     m_plantSpacingValueLabel = addInfoCard(
-        contentLayout, contentArea, "plantSpacingCard", "株距(cm)", "plantSpacingValue");
+        contentLayout, contentArea, "plantSpacingCard", Language::text("株距(cm)"), "plantSpacingValue");
 
     contentLayout->addSpacing(12);
 
@@ -249,24 +252,25 @@ InfoDetailPage::InfoDetailPage(QWidget *parent)
     infoListLayout->setSpacing(0);
     infoListLayout->setAlignment(Qt::AlignTop);
 
-    m_machineStateValueLabel = addInfoListItem(infoListLayout, infoList, "状态", "");
-    m_areaValueLabel = addInfoListItem(infoListLayout, infoList, "面积", "亩");
-    m_durationValueLabel = addInfoListItem(infoListLayout, infoList, "时长", "h");
-    m_speedValueLabel = addInfoListItem(infoListLayout, infoList, "车速", "km/h");
-    m_pressureValueLabel = addInfoListItem(infoListLayout, infoList, "负压", "kPa");
-    m_seededAmountValueLabel = addInfoListItem(infoListLayout, infoList, "已播量", "粒");
-    m_seedingRateValueLabel = addInfoListItem(infoListLayout, infoList, "播种量", "粒/亩");
-    m_remainingValueLabel = addInfoListItem(infoListLayout, infoList, "种箱", "");
+    m_machineStateValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("状态"), "");
+    m_areaValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("面积"), Language::text("亩"));
+    m_durationValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("时长"), "h");
+    m_speedValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("车速"), "km/h");
+    m_pressureValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("负压"), "kPa");
+    m_seededAmountValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("已播量"), Language::text("粒"));
+    m_seedingRateValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("播种量"), Language::text("粒/亩"));
+    m_remainingValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("种箱"), "");
     m_remainingValueLabel->setObjectName("remainingStatusValue");
     setRemainingStatus("--");
-    m_fertilizerWarningLabel = addInfoListItem(infoListLayout, infoList, "肥箱", "");
+    m_fertilizerWarningLabel = addInfoListItem(infoListLayout, infoList, Language::text("肥箱"), "");
+    m_fertilizerWarningLabel->setObjectName("fertilizerWarningValue");
     setFertilizerWarning(-1);
-    m_abnormalValueLabel = addInfoListItem(infoListLayout, infoList, "异常", "次");
+    m_abnormalValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("异常"), Language::text("次"));
     m_abnormalValueLabel->setText("0");
     m_abnormalValueLabel->setStyleSheet(m_abnormalValueLabel->styleSheet() + "color: #FFBD2E;");
-    m_controllerVersionLabel = addInfoListItem(infoListLayout, infoList, "主控版本", "");
-    m_controllerBuildLabel = addInfoListItem(infoListLayout, infoList, "构建号", "");
-    m_protocolVersionLabel = addInfoListItem(infoListLayout, infoList, "协议版本", "");
+    m_controllerVersionLabel = addInfoListItem(infoListLayout, infoList, Language::text("主控版本"), "");
+    m_controllerBuildLabel = addInfoListItem(infoListLayout, infoList, Language::text("构建号"), "");
+    m_protocolVersionLabel = addInfoListItem(infoListLayout, infoList, Language::text("协议版本"), "");
 
     contentLayout->addWidget(infoList);
 
@@ -312,11 +316,12 @@ void InfoDetailPage::setSpeedValue(const QString &value)
     m_speedValueLabel->setText(value);
 }
 
+// 根据上报的整机状态刷新状态文字。
 void InfoDetailPage::setMachineState(int state)
 {
     const char *const states[] = {"待机", "播种", "抬播", "充种", "故障", "安全停机"};
     m_machineStateValueLabel->setText(
-        state >= 0 && state <= 5 ? QString::fromUtf8(states[state]) : QString("--"));
+        state >= 0 && state <= 5 ? Language::text(states[state]) : QString("--"));
 }
 
 void InfoDetailPage::setPressureValue(const QString &value)
@@ -334,9 +339,10 @@ void InfoDetailPage::setSeedingRateValue(const QString &value)
     m_seedingRateValueLabel->setText(value);
 }
 
+// 按主控预警位图显示肥箱预警；未上报时使用未知状态。
 void InfoDetailPage::setFertilizerWarning(int warningMask)
 {
-    m_fertilizerWarningLabel->setText(warningMask < 0 ? "--" : warningMask == 0 ? "正常" : "预警");
+    m_fertilizerWarningLabel->setText(warningMask < 0 ? "--" : warningMask == 0 ? Language::text("正常") : Language::text("预警"));
     const QString color = warningMask < 0 ? "#9DA2A8" : warningMask == 0 ? "#00B24A" : "#EB292F";
     const QString style = QString(
         "background: transparent; border: none; color: %1;"
@@ -350,6 +356,7 @@ void InfoDetailPage::setAbnormalValue(const QString &value)
     m_abnormalValueLabel->setText(value);
 }
 
+// 刷新种箱状态及不足时的提示样式。
 void InfoDetailPage::setRemainingStatus(const QString &value, bool insufficient)
 {
     m_remainingValueLabel->setText(value);

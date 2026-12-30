@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# 模块说明：由特权服务处理签名包验签、离线安装和安装后启动。
 """Socket-activated, root-owned installer for signed electricseeding updates."""
 
 import fcntl
@@ -25,10 +26,12 @@ MAX_SIGNATURE_SIZE = 16 * 1024
 MAX_REQUEST_SIZE = 8192
 
 
+# 可直接向界面或服务日志报告的升级错误。
 class UpdateError(Exception):
     pass
 
 
+# 运行升级工具并限制执行时间，将启动失败转换为升级错误。
 def run_command(args, timeout=60, env=None):
     try:
         result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -38,6 +41,7 @@ def run_command(args, timeout=60, env=None):
     return result
 
 
+# 只复制符合大小限制的普通文件，拒绝符号链接并检查复制期间的变化。
 def copy_regular_file(source, destination, max_size):
     if not isinstance(source, str) or not os.path.isabs(source) or "\x00" in source:
         raise UpdateError("升级文件路径无效")
@@ -64,6 +68,7 @@ def copy_regular_file(source, destination, max_size):
         raise UpdateError("无法读取升级文件：{}".format(exc.strerror or str(exc)))
 
 
+# 执行工具并读取文本输出，失败时返回可识别的升级错误。
 def output_of(args):
     result = run_command(args)
     if result.returncode:
@@ -71,6 +76,7 @@ def output_of(args):
     return result.stdout.decode("utf-8", "replace").strip()
 
 
+# 先复制到受保护目录，再验证签名、包名、架构和 Debian 版本。
 def prepare_update(package, signature, staging_root, public_key,
                    installed_version=None, system_arch=None):
     """Copy first, then verify and inspect the immutable root-owned copies."""
@@ -106,6 +112,7 @@ def prepare_update(package, signature, staging_root, public_key,
         raise
 
 
+# 原子写入升级状态，供 APP 和等待窗口读取。
 def set_status(data_dir, state, message, version="", startup=""):
     entry = {"state": state, "message": message, "version": version,
              "timestamp": int(time.time())}
@@ -125,12 +132,14 @@ def set_status(data_dir, state, message, version="", startup=""):
             os.unlink(temp_name)
 
 
+# 向发起升级请求的 APP 返回一行 JSON。
 def reply(payload):
     # ASCII JSON also works when the systemd service runs with a C locale.
     sys.stdout.write(json.dumps(payload, ensure_ascii=True) + "\n")
     sys.stdout.flush()
 
 
+# 向服务日志输出错误，兼容不支持中文的运行环境。
 def log_error(message):
     try:
         sys.stderr.write(message + "\n")
@@ -138,6 +147,7 @@ def log_error(message):
         sys.stderr.write(message.encode("ascii", "backslashreplace").decode("ascii") + "\n")
 
 
+# 使用已验签的本地包离线安装，避免安装时请求网络仓库。
 def install_local_package(staged_package):
     """Install the verified local package without consulting network repositories."""
     stage = os.path.dirname(staged_package)
@@ -157,6 +167,7 @@ def install_local_package(staged_package):
                        timeout=None, env=env)
 
 
+# 保存安装过程的错误输出，供故障排查。
 def record_install_failure(data_dir, result):
     """Keep both apt output streams for diagnosis; the log is root-readable only."""
     stderr = result.stderr[-131072:]
@@ -179,6 +190,7 @@ def record_install_failure(data_dir, result):
             os.unlink(temp_name)
 
 
+# 从安装错误中提取适合在界面显示的原因。
 def install_failure_message(result):
     detail = (result.stderr + b"\n" + result.stdout).decode("utf-8", "replace")
     lower = detail.lower()
@@ -198,6 +210,7 @@ def install_failure_message(result):
     return "安装失败：{}。详情请查看安装日志".format(reason)
 
 
+# 读取本地套接字对端身份，只接受允许发起升级的用户。
 def peer_process_id():
     connection = socket.fromfd(sys.stdin.fileno(), socket.AF_UNIX, socket.SOCK_STREAM)
     try:
@@ -211,6 +224,7 @@ def peer_process_id():
         connection.close()
 
 
+# 等待发起请求的 APP 退出，超时则不继续安装。
 def wait_for_exit(pid, timeout=60):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -222,6 +236,7 @@ def wait_for_exit(pid, timeout=60):
     return False
 
 
+# 检查仍在运行的应用进程，包括安装后旧可执行文件已删除的情况。
 def app_processes():
     result = []
     for item in os.listdir("/proc"):
@@ -236,6 +251,7 @@ def app_processes():
     return result
 
 
+# 等待所有 APP 实例退出，避免安装期间仍有旧进程运行。
 def wait_for_no_app_processes(timeout=15):
     """Allow a concurrent launch to notice the update lock and exit."""
     deadline = time.monotonic() + timeout
@@ -246,10 +262,12 @@ def wait_for_no_app_processes(timeout=15):
     return True
 
 
+# 检查 APP 原先是否由 systemd 服务启动。
 def was_service_active():
     return run_command(["/bin/systemctl", "is-active", "--quiet", "electricseeding.service"]).returncode == 0
 
 
+# 在桌面用户会话中启动等待窗口或新 APP，并校验传入的会话参数。
 def start_desktop_process(request, purpose):
     display = request.get("display", "")
     if not isinstance(display, str) or not re.fullmatch(r":[0-9]{1,3}(?:\.[0-9]{1,2})?", display):
@@ -276,6 +294,7 @@ def start_desktop_process(request, purpose):
     return result.returncode == 0
 
 
+# 优先恢复原有服务，失败时尝试从桌面会话启动。
 def restart_application(service_active, request):
     if service_active:
         try:
@@ -289,12 +308,14 @@ def restart_application(service_active, request):
     return start_desktop_process(request, "relaunch")
 
 
+# 安装锁持有期间启动独立等待窗口。
 def show_update_waiter(request):
     # The launcher switches to the separate waiter while update.lock is held.
     # A transient unit survives stopping the APP's own systemd service.
     return start_desktop_process(request, "wait")
 
 
+# 通过单实例套接字检查新 APP 的界面事件循环是否已就绪。
 def app_is_ready():
     """A live UI event loop answers through the single-instance socket."""
     try:
@@ -312,6 +333,7 @@ def app_is_ready():
         return False
 
 
+# 在限定时间内等待 APP 就绪，同时检查进程是否意外退出。
 def wait_for_app_ready(timeout=45, absent_grace=8):
     start = time.monotonic()
     while time.monotonic() - start < timeout:
@@ -323,6 +345,7 @@ def wait_for_app_ready(timeout=45, absent_grace=8):
     return False
 
 
+# 必要时重试启动；已有正在启动的 APP 时不强行结束它。
 def ensure_application_running(service_active, request):
     """Retry failed launches, but never kill an app that is still starting."""
     for attempt in range(3):
@@ -347,6 +370,7 @@ def ensure_application_running(service_active, request):
     return False
 
 
+# 分别记录安装结果与自动启动结果，避免把重启失败误报为安装失败。
 def record_restart_result(service_active, request, state, message, version):
     try:
         ready = ensure_application_running(service_active, request)
@@ -363,6 +387,7 @@ def record_restart_result(service_active, request, state, message, version):
         log_error("Could not save OTA restart status: {}".format(exc))
 
 
+# 确认服务工作目录属于 root，且不会被其他用户写入。
 def ensure_secure_directory(path, mode):
     os.makedirs(path, mode=mode, exist_ok=True)
     info = os.lstat(path)
@@ -370,6 +395,7 @@ def ensure_secure_directory(path, mode):
         raise UpdateError("升级服务目录权限不安全")
 
 
+# 持有升级锁，验证请求和安装包，等待旧进程退出，安装后记录状态并尝试重启。
 def main():
     stage = None
     accepted = False

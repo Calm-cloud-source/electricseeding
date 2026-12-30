@@ -1,3 +1,4 @@
+// 说明：检查 HEX 解析、地址范围和二进制转换。
 #include "firmwareimage.h"
 #include <QCoreApplication>
 #include <QFile>

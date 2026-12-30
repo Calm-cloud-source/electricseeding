@@ -1,3 +1,5 @@
+// 模块说明：播种参数编辑、触屏输入和参数保存请求。
+#include "language.h"
 #include "parameterpage.h"
 
 #include <QApplication>
@@ -174,7 +176,7 @@ QWidget *makeParameterCard(const QString &name,
     parameterCardControlsLayout->setSpacing(12);
 
     QToolButton *decreaseButton = makeAdjustButton(
-        "parameterDecreaseButton", "sub.png", name + "减少", parameterCardControls);
+        "parameterDecreaseButton", "sub.png", name + Language::text("减少"), parameterCardControls);
 
     QAbstractSpinBox *parameterValueSpinBox = decimal
         ? static_cast<QAbstractSpinBox *>(new QDoubleSpinBox(parameterCardControls))
@@ -207,7 +209,7 @@ QWidget *makeParameterCard(const QString &name,
     );
 
     QToolButton *increaseButton = makeAdjustButton(
-        "parameterIncreaseButton", "add.png", name + "增加", parameterCardControls);
+        "parameterIncreaseButton", "add.png", name + Language::text("增加"), parameterCardControls);
 
     parameterCardControlsLayout->addWidget(decreaseButton);
     parameterCardControlsLayout->addWidget(parameterValueSpinBox);
@@ -237,6 +239,7 @@ QWidget *makeParameterCard(const QString &name,
 
 } // namespace
 
+// 创建播种参数输入控件与保存入口。
 ParameterPage::ParameterPage(QWidget *parent)
     : QWidget(parent),
     m_sidePanel(new QWidget(this)),
@@ -334,7 +337,7 @@ ParameterPage::ParameterPage(QWidget *parent)
     parameterSideBarLayout->setContentsMargins(16, 12, 16, 12);
     parameterSideBarLayout->setSpacing(10);
 
-    QLabel *parameterSideBarTitle = new QLabel("参数", parameterSideBar);
+    QLabel *parameterSideBarTitle = new QLabel(Language::text("参数"), parameterSideBar);
     parameterSideBarTitle->setObjectName("parameterSideBarTitle");
     parameterSideBarTitle->setFixedSize(40, 28);
     parameterSideBarTitle->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -355,28 +358,28 @@ ParameterPage::ParameterPage(QWidget *parent)
     parameterContainerLayout->addWidget(parameterSideBar);
     parameterContainerLayout->addSpacing(8);
 
-    QWidget *rowSpacingCard = makeParameterCard("行距", "(cm)", parameterContainer, true);
+    QWidget *rowSpacingCard = makeParameterCard(Language::text("行距"), "(cm)", parameterContainer, true);
     m_rowSpacing = rowSpacingCard->findChild<QDoubleSpinBox *>();
     rowSpacingCard->findChild<QToolButton *>("parameterDecreaseButton")->setEnabled(false);
     rowSpacingCard->findChild<QToolButton *>("parameterIncreaseButton")->setEnabled(false);
     parameterContainerLayout->addWidget(rowSpacingCard, 0, Qt::AlignHCenter);
     parameterContainerLayout->addSpacing(8);
-    QWidget *rowCountCard = makeParameterCard("行数", "(行)", parameterContainer);
+    QWidget *rowCountCard = makeParameterCard(Language::text("行数"), Language::text("(行)"), parameterContainer);
     m_rowCount = rowCountCard->findChild<QSpinBox *>();
     m_rowCount->setRange(1, 18);
     parameterContainerLayout->addWidget(rowCountCard, 0, Qt::AlignHCenter);
     parameterContainerLayout->addSpacing(8);
-    QWidget *widthCard = makeParameterCard("宽幅", "(cm)", parameterContainer);
+    QWidget *widthCard = makeParameterCard(Language::text("宽幅"), "(cm)", parameterContainer);
     m_width = widthCard->findChild<QSpinBox *>();
     m_width->setRange(1, 9999);
     parameterContainerLayout->addWidget(widthCard, 0, Qt::AlignHCenter);
     parameterContainerLayout->addSpacing(8);
-    QWidget *plantSpacingCard = makeParameterCard("株距", "(cm)", parameterContainer, true);
+    QWidget *plantSpacingCard = makeParameterCard(Language::text("株距"), "(cm)", parameterContainer, true);
     m_plantSpacing = plantSpacingCard->findChild<QDoubleSpinBox *>();
     m_plantSpacing->setRange(0.1, 6553.5);
     parameterContainerLayout->addWidget(plantSpacingCard, 0, Qt::AlignHCenter);
     parameterContainerLayout->addSpacing(8);
-    QWidget *holesCard = makeParameterCard("种盘穴数", "(穴)", parameterContainer);
+    QWidget *holesCard = makeParameterCard(Language::text("种盘穴数"), Language::text("(穴)"), parameterContainer);
     m_holes = holesCard->findChild<QSpinBox *>();
     m_holes->setRange(1, 65535);
     parameterContainerLayout->addWidget(holesCard, 0, Qt::AlignHCenter);
@@ -421,11 +424,11 @@ ParameterPage::ParameterPage(QWidget *parent)
     parameterActionBarLayout->setContentsMargins(16, 16, 16, 16);
     parameterActionBarLayout->setSpacing(12);
 
-    QPushButton *restoreDefaultsButton = new QPushButton("恢复默认", parameterActionBar);
+    QPushButton *restoreDefaultsButton = new QPushButton(Language::text("恢复默认"), parameterActionBar);
     restoreDefaultsButton->setObjectName("restoreDefaultsButton");
     restoreDefaultsButton->setFixedSize(158, 56);
 
-    QPushButton *saveParametersButton = new QPushButton("保存参数", parameterActionBar);
+    QPushButton *saveParametersButton = new QPushButton(Language::text("保存参数"), parameterActionBar);
     saveParametersButton->setObjectName("saveParametersButton");
     saveParametersButton->setFixedSize(158, 56);
 
@@ -446,6 +449,7 @@ ParameterPage::ParameterPage(QWidget *parent)
     hide();
 }
 
+// 将页面参数恢复为预设值，并发出保存请求。
 void ParameterPage::restoreDefaults()
 {
     setParameters(480, 8, 200, 24);
@@ -463,11 +467,13 @@ int ParameterPage::plantSpacingTenthsCm() const { return qRound(m_plantSpacing->
 int ParameterPage::holesPerRotation() const { return m_holes->value(); }
 double ParameterPage::rowSpacingCm() const { return double(widthCm()) / rowCount(); }
 
+// 按 0.1 厘米单位同步株距输入框。
 void ParameterPage::setPlantSpacingTenthsCm(int spacingTenthsCm)
 {
     m_plantSpacing->setValue(spacingTenthsCm / 10.0);
 }
 
+// 将当前应用的参数载入编辑控件。
 void ParameterPage::setParameters(int widthCm, int rowCount, int spacingTenthsCm, int holes)
 {
     m_width->setValue(widthCm);
@@ -477,12 +483,14 @@ void ParameterPage::setParameters(int widthCm, int rowCount, int spacingTenthsCm
     updateRowSpacing();
 }
 
+// 按宽幅与行数计算并刷新行距。
 void ParameterPage::updateRowSpacing()
 {
     m_rowSpacing->setValue(rowSpacingCm());
     emit rowSpacingChanged(rowSpacingCm());
 }
 
+// 拦截需要触屏数字键盘的输入事件。
 bool ParameterPage::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::MouseButtonRelease) {
@@ -500,6 +508,7 @@ bool ParameterPage::eventFilter(QObject *watched, QEvent *event)
     return QWidget::eventFilter(watched, event);
 }
 
+// 为当前数值输入框打开数字键盘。
 void ParameterPage::openNumericKeypad(QAbstractSpinBox *box)
 {
     QWidget *window = box->window();

@@ -1,3 +1,4 @@
+// 模块说明：窗口标题栏、导航和窗口操作按钮。
 #ifndef TITLEBAR_H
 #define TITLEBAR_H
 

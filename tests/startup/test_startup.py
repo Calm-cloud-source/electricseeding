@@ -1,3 +1,4 @@
+# 说明：检查单实例、升级锁和等待窗口等启动流程。
 """Exercise real process locks, activation, and the install waiting window.
 
 Set STARTUP_TEST_BUILD and QEMU_AARCH64; Qt runs offscreen against the device SDK.

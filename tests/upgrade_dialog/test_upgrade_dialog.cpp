@@ -1,3 +1,4 @@
+// 说明：检查升级查询、下载、选择文件和安装界面的行为。
 #include "../../src/upgradedialog.h"
 #include "../../src/updatenotifier.h"
 

@@ -1,3 +1,4 @@
+# 说明：按定时计划触发自动校时。
 [Unit]
 Description=Periodically synchronize Electric Seeding tablet time
 

@@ -1,3 +1,4 @@
+// 模块说明：CAN 命令入队、收发线程、应答匹配与超时处理。
 #include "socket_can.h"
 
 #include <linux/can.h>
@@ -21,19 +22,23 @@ socket_can::~socket_can() {
 }
 
 
+// 注册收到 CAN 帧时执行的回调。
 void socket_can::set_receive_callback(std::function<void(uint32_t, const std::array<uint8_t, 8>&)> handler) {
     receive_callback_ = handler;
 }
 
+// 注册命令失败或超时的回调。
 void socket_can::set_error_callback(std::function<void(uint8_t, uint8_t, CommandError)> callback) {
     error_callback_ = callback;
 }
 
+// 注册主控心跳超时回调。
 void socket_can::set_heartbeat_timeout_callback(std::function<void()> callback) {
     heartbeat_timeout_callback_ = callback;
 }
 
 
+// 停止工作线程、清理队列并关闭 CAN 通道。
 void socket_can::close() {
     if (closing_.exchange(true)) return;
     {
@@ -49,6 +54,7 @@ void socket_can::close() {
     if (fd >= 0) { ::close(fd); fd = -1; }
 }
 
+// 打开并配置 SocketCAN 通道，再启动收发线程。
 bool socket_can::open(const char* ifname) {
     fd = ::socket(PF_CAN, SOCK_RAW, CAN_RAW);
     if (fd < 0) {
@@ -90,6 +96,7 @@ bool socket_can::open(const char* ifname) {
     return true;
 }
 
+// 启动负责接收和发送的后台线程。
 void socket_can::start_threads() {
     closing_ = false;
     rx_running_ = true;
@@ -98,6 +105,7 @@ void socket_can::start_threads() {
     tx_thread_ = std::thread(&socket_can::tx, this);
 }
 
+// 为命令分配序号并异步入队；入队成功不等于设备已执行。
 int socket_can::post_cmd(uint32_t id, uint8_t cmd, const uint8_t payload6[6]) {
     // 标准帧ID只能使用低11位；拒绝旧29位ID，不截断后发送，避免变成其他指令。
     if (id > CAN_SFF_MASK) {
@@ -134,6 +142,7 @@ int socket_can::post_cmd(uint32_t id, uint8_t cmd, const uint8_t payload6[6]) {
     return r.seq;
 }
 
+// 将原始 CAN 帧异步入队，并在发送后调用完成回调。
 bool socket_can::post_raw(uint32_t id, const uint8_t *data, uint8_t dlc,
                           std::function<void(bool)> completion) {
     if (id > CAN_SFF_MASK || !data || dlc == 0 || dlc > 8) return false;
@@ -152,6 +161,7 @@ bool socket_can::post_raw(uint32_t id, const uint8_t *data, uint8_t dlc,
     return true;
 }
 
+// 通过 SocketCAN 发送一帧。
 bool socket_can::send(uint32_t id, const uint8_t data[8], uint8_t dlc) {
     struct can_frame frame{};
     // 不加CAN_EFF_FLAG，发送标准帧；CAN-ID属于帧头，不占8字节业务数据。
@@ -163,6 +173,7 @@ bool socket_can::send(uint32_t id, const uint8_t data[8], uint8_t dlc) {
     return false;
 }
 
+// 从 SocketCAN 接收一帧。
 bool socket_can::recv(uint32_t& id, uint8_t data[8]) {
     struct can_frame frame{};
     int n = read(fd, &frame, sizeof(frame));
@@ -178,6 +189,7 @@ bool socket_can::recv(uint32_t& id, uint8_t data[8]) {
     return true;
 }
 
+// 循环接收报文，处理应答匹配、心跳和上层回调。
 void socket_can::rx() {
     auto lastHeartbeat = std::chrono::steady_clock::now();
     bool heartbeatLost = false;
@@ -238,6 +250,7 @@ void socket_can::rx() {
     }
 }
 
+// 按队列发送命令，并为需要应答的指令设置等待截止时间。
 void socket_can::tx() {
     while (true) {
         command r;

@@ -1,3 +1,5 @@
+// 模块说明：窗口标题栏、导航和窗口操作按钮。
+#include "language.h"
 #include "titlebar.h"
 
 #include <QDateTime>
@@ -14,13 +16,14 @@ QIcon resourceIcon(const QString &fileName)
 }
 }
 
+// 创建标题、页面导航以及最小化和关闭按钮。
 TitleBar::TitleBar(QWidget *parent)
     : QWidget(parent),
       m_closeButton(new QToolButton(this)),
       m_minimizeButton(new QToolButton(this)),
       m_backHomeButton(new QToolButton(this)),
       m_applicationTitleLabel(new QLabel("YISU", this)),
-      m_parameterTitleLabel(new QLabel("播种机参数设置", this)),
+      m_parameterTitleLabel(new QLabel(Language::text("播种机参数设置"), this)),
       m_dateTimeLabel(new QLabel(this))
 {
     setObjectName("titleBar");
@@ -50,7 +53,7 @@ TitleBar::TitleBar(QWidget *parent)
     m_closeButton->setObjectName("closeButton");
     m_closeButton->setGeometry(1240, 8, 32, 32);
     m_closeButton->setText("×");
-    m_closeButton->setAccessibleName("关闭");
+    m_closeButton->setAccessibleName(Language::text("关闭"));
     m_closeButton->setStyleSheet(
         "#closeButton {"
         "    background-color: #FF5F57;"
@@ -69,7 +72,7 @@ TitleBar::TitleBar(QWidget *parent)
     m_minimizeButton->setObjectName("minimizeButton");
     m_minimizeButton->setGeometry(1200, 8, 32, 32);
     m_minimizeButton->setText("−");
-    m_minimizeButton->setAccessibleName("最小化");
+    m_minimizeButton->setAccessibleName(Language::text("最小化"));
     m_minimizeButton->setStyleSheet(
         "#minimizeButton {"
         "    background-color: #FFBD2E;"
@@ -130,7 +133,7 @@ TitleBar::TitleBar(QWidget *parent)
     m_backHomeButton->setText("");
     m_backHomeButton->setIcon(resourceIcon("return.png"));
     m_backHomeButton->setIconSize(QSize(40, 40));
-    m_backHomeButton->setAccessibleName("返回主界面");
+    m_backHomeButton->setAccessibleName(Language::text("返回主界面"));
     m_backHomeButton->setStyleSheet(
         "#backHomeButton {"
         "    background-color: transparent;"
@@ -171,6 +174,7 @@ QToolButton *TitleBar::backHomeButton() const
     return m_backHomeButton;
 }
 
+// 根据页面状态显示或隐藏参数导航入口。
 void TitleBar::setParameterNavigationVisible(bool visible)
 {
     m_applicationTitleLabel->setVisible(!visible);
