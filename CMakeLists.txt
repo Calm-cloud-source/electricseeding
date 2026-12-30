@@ -14,7 +14,6 @@ set(CMAKE_AUTORCC ON)
 find_package(Qt5 REQUIRED COMPONENTS Widgets Network)
 
 option(USE_CPCOMM "Use the device CPComm SPI CAN instead of SocketCAN" ON)
-option(ELECTRICSEEDING_DEMO_WARNINGS "Show simulated bin warnings for demonstrations" OFF)
 set(CPCOMM_SDK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/CPSDK" CACHE PATH "CPComm SDK directory")
 
 add_subdirectory(third_party/spdlog-1.17.0 EXCLUDE_FROM_ALL)
@@ -79,10 +78,6 @@ add_executable(electricseeding
 )
 
 target_compile_definitions(electricseeding PRIVATE APP_VERSION="${PROJECT_VERSION}")
-if(ELECTRICSEEDING_DEMO_WARNINGS)
-    target_sources(electricseeding PRIVATE src/demowarnings.cpp src/demowarnings.h)
-    target_compile_definitions(electricseeding PRIVATE ELECTRICSEEDING_DEMO_WARNINGS)
-endif()
 
 target_link_libraries(electricseeding PRIVATE
     spdlog::spdlog
@@ -193,7 +188,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "YISU electric seeding application")
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     set(CPACK_DEBIAN_COMPRESSION_TYPE xz)
-    set(ELECTRICSEEDING_DEBIAN_RELEASE "33" CACHE STRING "Debian package release number")
+    set(ELECTRICSEEDING_DEBIAN_RELEASE "34" CACHE STRING "Debian package release number")
     set(CPACK_DEBIAN_PACKAGE_RELEASE "${ELECTRICSEEDING_DEBIAN_RELEASE}")
     set(CPACK_DEBIAN_PACKAGE_DEPENDS "python3 (>= 3.6), openssl")
     set(CPACK_DEBIAN_PACKAGE_SECTION utils)

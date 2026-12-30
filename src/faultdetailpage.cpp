@@ -393,7 +393,6 @@ FaultDetailPage::FaultDetailPage(QWidget *parent)
     m_severeFaultCountLabel = addDetailCard(detailLayout, detailCards, Language::text("严重故障"), "0");
     m_severeFaultCountLabel->setObjectName("severeFaultCount");
     m_lastReportLabel = addDetailCard(detailLayout, detailCards, Language::text("最近上报"), "--");
-    m_lastReportLabel->setObjectName("lastFaultReportValue");
 
     contentLayout->addWidget(detailCards);
     contentLayout->addSpacing(12);
@@ -483,15 +482,6 @@ FaultDetailPage::FaultDetailPage(QWidget *parent)
 
 void FaultDetailPage::setFaultCount(const QString &value)
 {
-#ifdef ELECTRICSEEDING_DEMO_WARNINGS
-    // 只改变演示版的数字显示，不修改真实故障记录。
-    bool valid = false;
-    const int actual = value.toInt(&valid);
-    if (valid) {
-        m_faultCountLabel->setText(QString::number(actual + property("demoDisplayFaultCount").toInt()));
-        return;
-    }
-#endif
     m_faultCountLabel->setText(value);
 }
 
@@ -630,17 +620,7 @@ void FaultDetailPage::refreshFaultLists()
     const bool recentVisible = m_recentFaultLayout->parentWidget()->isVisible();
     for (int index = 0; recentVisible && index < m_recentFaults.size(); ++index) {
         QWidget *card = index < m_recentFaultLayout->count() ? m_recentFaultLayout->itemAt(index)->widget() : nullptr;
-#ifdef ELECTRICSEEDING_DEMO_WARNINGS
-        // 显示用模拟卡片不能被真实历史记录复用或覆盖。
-        if (card && card->property("demoWarningCard").toBool()) card = nullptr;
-#endif
-        QWidget *updated = updateCard(m_recentFaultLayout, card, m_recentFaults[index], false);
-#ifdef ELECTRICSEEDING_DEMO_WARNINGS
-        if (m_recentFaultLayout->itemAt(index)->widget() != updated)
-            m_recentFaultLayout->insertWidget(index, updated);
-#else
-        Q_UNUSED(updated);
-#endif
+        updateCard(m_recentFaultLayout, card, m_recentFaults[index], false);
     }
     setFaultCount(QString::number(m_faults.size()));
     setAbnormalRowCount(QString::number(abnormalRows.size()));

@@ -263,7 +263,6 @@ InfoDetailPage::InfoDetailPage(QWidget *parent)
     m_remainingValueLabel->setObjectName("remainingStatusValue");
     setRemainingStatus("--");
     m_fertilizerWarningLabel = addInfoListItem(infoListLayout, infoList, Language::text("肥箱"), "");
-    m_fertilizerWarningLabel->setObjectName("fertilizerWarningValue");
     setFertilizerWarning(-1);
     m_abnormalValueLabel = addInfoListItem(infoListLayout, infoList, Language::text("异常"), Language::text("次"));
     m_abnormalValueLabel->setText("0");

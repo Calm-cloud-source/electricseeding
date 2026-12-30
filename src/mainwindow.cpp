@@ -5,9 +5,6 @@
 #include "profile.h"
 #include "controllerotasession.h"
 #include "democontrolpanel.h"
-#ifdef ELECTRICSEEDING_DEMO_WARNINGS
-#include "demowarnings.h"
-#endif
 #include "faultdetailpage.h"
 #include "infodetailpage.h"
 #include "maincontentwidget.h"
@@ -601,9 +598,6 @@ MainWindow::MainWindow(Profile *profile,
         const uint8_t motorPayload[6] = {1, 0, 0, 0, 0, 0};
         m_can.post_cmd(0x184, 0x30, motorPayload);
     }
-#ifdef ELECTRICSEEDING_DEMO_WARNINGS
-    installDemoWarnings(this, m_infoPage, m_faultPage);
-#endif
 }
 
 // 处理主窗口相关的输入和界面事件。
