@@ -368,6 +368,9 @@ MainWindow::MainWindow(Profile *profile,
         QDir(QCoreApplication::applicationDirPath()).filePath("controller-sub-distribution.pending")
 #endif
         );
+    connect(m_controllerOtaSession, &ControllerOtaSession::traceLine, this, [](const QString &line) {
+        spdlog::info("{}", line.toStdString());
+    });
     m_updateNotifier = new UpdateNotifier(this, [this] {
         return m_controllerSeeding || m_controllerSpeedKmh > 0.05;
     });
@@ -528,8 +531,8 @@ MainWindow::MainWindow(Profile *profile,
 
     connect(m_seedFillPage, &SeedFillDetailPage::seedActionRequested, this,
             &MainWindow::sendMotorAction);
-    m_can.set_receive_callback([this](uint32_t id, const std::array<uint8_t, 8> &data) {
-        QMetaObject::invokeMethod(this, [this, id, data] { handleCanFrame(id, data); },
+    m_can.set_receive_callback([this](uint32_t id, const std::array<uint8_t, 8> &data, uint8_t dlc) {
+        QMetaObject::invokeMethod(this, [this, id, data, dlc] { handleCanFrame(id, data, dlc); },
                                   Qt::QueuedConnection);
     });
     m_can.set_heartbeat_timeout_callback([this] {
@@ -1089,11 +1092,13 @@ void MainWindow::queryControllerInfo()
 }
 
 // 分发设备应答和主动上报，将有效反馈同步到各业务页面。
-void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
+void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data, uint8_t dlc)
 {
-    // 0x7F0 是控制器 OTA 专用应答，交给升级状态机处理。
-    if (id == 0x7F0 && m_controllerOtaSession) {
-        m_controllerOtaSession->receive(id, QByteArray(reinterpret_cast<const char *>(data.data()), 8));
+    if (m_controllerOtaSession)
+        m_controllerOtaSession->observeCanFrame(id, QByteArray(reinterpret_cast<const char *>(data.data()), dlc));
+    // 主分控升级应答保留真实 DLC，短帧不补零伪装成完整应答。
+    if ((id == 0x200 || id == 0x7F0) && m_controllerOtaSession) {
+        m_controllerOtaSession->receive(id, QByteArray(reinterpret_cast<const char *>(data.data()), dlc));
         return;
     }
     // 0x142 命令应答：Data0 为原序号、Data1 为命令、Data2 为结果码。
@@ -1185,8 +1190,10 @@ void MainWindow::handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data)
     if (id == 0x1C3 && data[0] == 0x80) {
         if (m_controllerHeartbeatLost) {
             m_controllerHeartbeatLost = false;
-            spdlog::info("Controller heartbeat restored: querying parameters and version");
-            queryControllerInfo();
+            if (!m_controllerOtaSession || !m_controllerOtaSession->active()) {
+                spdlog::info("Controller heartbeat restored: querying parameters and version");
+                queryControllerInfo();
+            }
         }
         updateWorkStatistics(); // 先结算旧状态，再应用本帧的车速和播种状态。
         const quint8 machineState = data[1];

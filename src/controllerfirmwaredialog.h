@@ -10,6 +10,7 @@
 class QLabel;
 class QPushButton;
 class QProgressBar;
+class QPlainTextEdit;
 class QCloseEvent;
 class ControllerOtaSession;
 
@@ -29,6 +30,8 @@ private:
     void exportBinary();
     void beginUpgrade();
     void updateControls();
+    void appendResponseTrace(const QString &message);
+    void done(int result) override;
     void reject() override;
     void closeEvent(QCloseEvent *event) override;
     Target m_target;
@@ -41,11 +44,13 @@ private:
     QLabel *m_detailsLabel = nullptr;
     QLabel *m_statusLabel = nullptr;
     QLabel *m_percentLabel = nullptr;
+    QLabel *m_transferLockHint = nullptr;
     QPushButton *m_exportButton = nullptr;
     QPushButton *m_chooseButton = nullptr;
     QPushButton *m_startButton = nullptr;
     QPushButton *m_closeButton = nullptr;
     QProgressBar *m_progress = nullptr;
+    QPlainTextEdit *m_responseTraceView = nullptr;
 };
 
 #endif

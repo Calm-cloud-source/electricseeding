@@ -14,7 +14,7 @@ HEARTBEAT = bytes.fromhex("80 00 00 00 00 00 00 01")
 COMMAND_ID = 0x700
 RESPONSE_ID = 0x7F0
 DATA_ID = 0x710
-MAX_IMAGE = 255 * 512
+MAX_IMAGE = 254 * 512
 
 
 def log(message):
@@ -35,7 +35,7 @@ def at_stage(stage, function, *args, **kwargs):
 
 
 class MainControllerSimulator:
-    """只模拟 APP 的 CAN OTA 对话，不执行擦除、写 Flash 或设备重启。"""
+    """依据主控脚本模拟应答；不写入真实控制器。"""
 
     def __init__(self, send, expected=None, output=log):
         self.send = send
@@ -73,37 +73,39 @@ class MainControllerSimulator:
             self.data_frame(can_id - DATA_ID, data)
 
     def trigger(self, data):
-        if len(data) != 8 or data[1:3] != b"\x53\x56":
-            self.output("忽略非主控或格式错误的升级请求。")
+        if len(data) != 8 or data[1:3] != b"\x53\x56" or data[7] != 0:
+            self.output("升级请求目标或格式错误，不应答。")
             return
         size = int.from_bytes(data[3:7], "little")
         if not 0 < size <= MAX_IMAGE:
             self.output("固件长度无效：{}，不应答。".format(size))
             return
-        # 触发应答丢失时，APP 会重发触发帧；不能把已收到的数据误认为新会话。
-        if self.phase == "version" and self.size == size and not self.version:
+        if self.phase == "start" and size == self.size:
+            self.phase = "digest"
+            self.output("收到第二次 START，模拟擦除后应答。")
             self.reply(0, 1, 0)
             return
         if self.phase not in ("idle", "done", "failed"):
-            self.output("收到新的触发请求，重置此前的模拟会话。")
+            self.output("会话中意外收到 START，不应答。")
+            return
         self.reset()
         self.size = size
         self.phase = "version"
-        self.output("收到主控升级请求，固件长度 {} 字节。".format(size))
-        self.reply(0, 1, 0)
+        self.output("收到主控触发，目标 53 56，原始长度 {} 字节。".format(size))
 
     def version_frame(self, data):
-        if self.phase != "version" or len(data) != 8 or data[1] not in (0, 1, 2):
+        if self.phase != "version" or len(data) != 8 or data[1] not in (1, 2, 3):
+            self.output("版本帧阶段、长度或序号错误，不应答。")
             return
         self.version[data[1]] = data[2:8]
         if len(self.version) == 3:
-            version = b"".join(self.version[i] for i in range(3)).rstrip(b"\0")
+            version = b"".join(self.version[i] for i in (1, 2, 3)).rstrip(b"\0")
             self.output("收到版本标识：{}".format(version.decode("ascii", "replace")))
-            self.phase = "digest"
-            self.reply(0, 6, 0)
+            self.phase = "start"
+            self.reply(0x25, 0, 1)
 
     def digest_frame(self, data):
-        if self.phase not in ("digest", "header") or len(data) < 2:
+        if self.phase != "digest" or len(data) < 2:
             return
         index = data[1]
         if index not in (1, 2, 3) or len(data) != (6 if index == 3 else 8):
@@ -119,28 +121,26 @@ class MainControllerSimulator:
         return b"".join(self.digest.get(i, b"") for i in (1, 2, 3))
 
     def header(self, data):
-        if self.phase not in ("header", "data", "end") or len(data) != 8:
+        if self.phase not in ("header", "data", "end") or len(data) != 4:
+            self.output("批次帧阶段或长度错误，不应答。")
             return
-        sequence, batch_number, count = data[1:4]
-        # 丢失进度应答后，APP 会重发上一批的批头及数据。
-        replay = (self.previous_batch is not None and
-                  (sequence, batch_number) == self.previous_batch[:2])
+        sequence, length, count = data[1:4]
+        replay = self.previous_batch is not None and sequence == self.previous_batch[0]
         if replay:
-            expected_bytes = len(self.previous_batch[2])
+            expected_bytes = len(self.previous_batch[1])
         else:
-            expected_seq = len(self.image) // 512 + 1
-            if sequence != expected_seq or batch_number != expected_seq or len(self.image) >= self.size:
-                self.output("批次号不匹配：序号 {}，批次 {}，期望 {}。".format(
-                    sequence, batch_number, expected_seq))
+            expected_seq = len(self.image) // 512 + 2
+            if sequence != expected_seq or length != 1 or len(self.image) >= self.size:
+                self.output("批次序号或格式错误：{}，期望 {}。".format(sequence, expected_seq))
                 return
             expected_bytes = min(512, self.size - len(self.image))
-        if count != (expected_bytes + 7) // 8:
+        if length != 1 or count != (expected_bytes + 7) // 8:
             self.output("批次帧数不匹配，不应答。")
             return
-        self.batch = {"sequence": sequence, "number": batch_number, "count": count,
-                      "length": expected_bytes, "frames": [], "replay": replay}
+        self.batch = {"sequence": sequence, "count": count, "length": expected_bytes,
+                      "frames": [], "replay": replay}
         self.phase = "data"
-        self.reply(sequence, 7, 0, sequence, count)
+        self.reply(0, 7, 0, sequence, count)
 
     def data_frame(self, index, data):
         if self.phase != "data" or self.batch is None:
@@ -149,41 +149,39 @@ class MainControllerSimulator:
         next_index = len(batch["frames"])
         if index < next_index and batch["frames"][index] == data:
             return
-        if index != next_index or index >= batch["count"]:
-            self.output("数据帧顺序异常，等待 APP 重发本批。")
-            return
-        expected_len = min(8, batch["length"] - index * 8)
-        if len(data) != expected_len:
-            self.output("数据帧长度错误：收到 {}，期望 {}。".format(len(data), expected_len))
+        if index != next_index or index >= batch["count"] or len(data) != 8:
+            self.output("数据帧顺序或 DLC 错误，等待重发本批。")
             return
         batch["frames"].append(data)
         if len(batch["frames"]) != batch["count"]:
             return
-        content = b"".join(batch["frames"])
+        wire = b"".join(batch["frames"])
+        content, padding = wire[:batch["length"]], wire[batch["length"]:]
+        if padding != b"\xff" * len(padding):
+            self.output("最后一帧填充不是 FF，不发送进度。")
+            return
         if batch["replay"]:
-            if content != self.previous_batch[2]:
-                self.output("重发批次与之前收到的内容不一致，不发送进度。")
+            if content != self.previous_batch[1]:
+                self.output("重发批次与之前内容不一致，不发送进度。")
                 return
         else:
             self.image.extend(content)
-            self.previous_batch = (batch["sequence"], batch["number"], content)
+            self.previous_batch = (batch["sequence"], content)
         written = len(self.image)
         self.phase = "end" if written == self.size else "header"
         self.send(RESPONSE_ID, b"\x23" + written.to_bytes(4, "little") + self.size.to_bytes(3, "little"))
         self.output("模拟接收：{}/{} 字节（{}%）".format(written, self.size, written * 100 // self.size))
 
     def end(self, data):
-        if self.phase not in ("end", "done", "failed") or len(data) != 1:
-            return
-        if self.phase == "done":
-            self.reply(0, 3, 0)
+        if self.phase not in ("end", "done") or data != b"\x03\x00\x00\x00\x00":
+            self.output("结束帧阶段或格式错误，不应答。")
             return
         actual_md5 = hashlib.md5(self.image).digest()
         valid = len(self.image) == self.size and actual_md5 == self.md5_expected()
         expected_valid = self.expected is None or self.image == self.expected
         if not valid or not expected_valid:
             self.phase = "failed"
-            self.reply(0, 3, 5)
+            self.reply(1, 3, 5)
             self.output("校验失败：长度、MD5 或指定 BIN 文件不匹配。")
             return
         self.phase = "done"
@@ -247,6 +245,7 @@ def run(args):
         raise RuntimeError("没有找到设备编号 {}；请运行 list_devices.bat 检查。".format(args.device))
     log("找到 {} 个匹配 USB 设备（VID 04D8 / PID 0053）。".format(len(devices)))
     expected = Path(args.bin).read_bytes() if args.bin else None
+    print("主控模拟器：适用于 1.0.4-37 主控 OTA。")
     print("仅用于 CAN 盒与平板单独连接的测试台架；请断开真实控制器和车辆。")
     if input("确认已断开真实设备？输入 YES 开始：").strip().upper() != "YES":
         print("已取消。")

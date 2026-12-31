@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <algorithm>
 #include <cstring>
 #include <utility>
 #include <vector>
@@ -23,7 +24,7 @@ socket_can::~socket_can() {
 
 
 // 注册收到 CAN 帧时执行的回调。
-void socket_can::set_receive_callback(std::function<void(uint32_t, const std::array<uint8_t, 8>&)> handler) {
+void socket_can::set_receive_callback(std::function<void(uint32_t, const std::array<uint8_t, 8>&, uint8_t)> handler) {
     receive_callback_ = handler;
 }
 
@@ -152,6 +153,7 @@ bool socket_can::post_raw(uint32_t id, const uint8_t *data, uint8_t dlc,
     r.dlc = dlc;
     std::memcpy(r.data.data(), data, dlc);
     r.completion = std::move(completion);
+    r.queuedAt = std::chrono::steady_clock::now();
     {
         std::lock_guard<std::mutex> lock(command_mtx_);
         if (closing_ || !tx_running_) return false;
@@ -174,18 +176,21 @@ bool socket_can::send(uint32_t id, const uint8_t data[8], uint8_t dlc) {
 }
 
 // 从 SocketCAN 接收一帧。
-bool socket_can::recv(uint32_t& id, uint8_t data[8]) {
+bool socket_can::recv(uint32_t& id, uint8_t data[8], uint8_t &dlc) {
     struct can_frame frame{};
     int n = read(fd, &frame, sizeof(frame));
     if (n != sizeof(frame)) return false;
 
     if ((frame.can_id & (CAN_EFF_FLAG | CAN_RTR_FLAG | CAN_ERR_FLAG))
-        || frame.can_dlc != 8) {
+        || frame.can_dlc > 8 || frame.can_dlc == 0
+        || (frame.can_dlc != 8 && (frame.can_id & CAN_SFF_MASK) != 0x200 &&
+            (frame.can_id & CAN_SFF_MASK) != 0x7F0)) {
         return false;
     }
 
     id = frame.can_id & CAN_SFF_MASK;
-    std::memcpy(data, frame.data, 8);
+    dlc = frame.can_dlc;
+    std::memcpy(data, frame.data, dlc);
     return true;
 }
 
@@ -197,7 +202,8 @@ void socket_can::rx() {
     while (rx_running_) {
         uint32_t id = 0;
         uint8_t d[8] = {};
-        const bool received = recv(id, d);
+        uint8_t dlc = 0;
+        const bool received = recv(id, d, dlc);
         if (!rx_running_) break;
 
         // 主控心跳每200ms上报；1秒未收到时通知上层，一次失联只通知一次。
@@ -245,13 +251,21 @@ void socket_can::rx() {
         if (receive_callback_) {
             std::array<uint8_t, 8> frame_data;
             std::memcpy(frame_data.data(), d, 8);
-            receive_callback_(id, frame_data);
+            receive_callback_(id, frame_data, dlc);
         }
     }
 }
 
 // 按队列发送命令，并为需要应答的指令设置等待截止时间。
 void socket_can::tx() {
+    // 汇总延时而非逐帧写日志，区分发送排队与厂商接口调用开销。
+    uint64_t otaCount = 0, queueTotalUs = 0, sendTotalUs = 0, queueMaxUs = 0, sendMaxUs = 0;
+    auto logOtaTiming = [&] {
+        if (!otaCount) return;
+        spdlog::info("CONTROLLER_OTA CAN timing data_frames={} queue_avg_us={} queue_max_us={} send_call_avg_us={} send_call_max_us={}",
+                     otaCount, queueTotalUs / otaCount, queueMaxUs, sendTotalUs / otaCount, sendMaxUs);
+        otaCount = queueTotalUs = sendTotalUs = queueMaxUs = sendMaxUs = 0;
+    };
     while (true) {
         command r;
         {
@@ -269,7 +283,18 @@ void socket_can::tx() {
         // Raw OTA frames retain their payload and DLC and do not use the
         // application's seq/CMD acknowledgement mechanism.
         if (r.raw) {
+            const auto sendStart = std::chrono::steady_clock::now();
             const bool sent = send(r.id, r.data.data(), r.dlc);
+            const auto sendEnd = std::chrono::steady_clock::now();
+            if (r.id >= 0x710 && r.id < 0x750) {
+                const auto queueUs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(sendStart - r.queuedAt).count());
+                const auto sendUs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(sendEnd - sendStart).count());
+                ++otaCount; queueTotalUs += queueUs; sendTotalUs += sendUs;
+                queueMaxUs = std::max(queueMaxUs, queueUs); sendMaxUs = std::max(sendMaxUs, sendUs);
+                if (otaCount >= 1024) logOtaTiming();
+            } else if (r.id == 0x700 && r.dlc && r.data[0] == 0x03) {
+                logOtaTiming();
+            }
             if (!sent) spdlog::error("CAN raw frame send failed: id=0x{:03X}", r.id);
             if (r.completion) r.completion(sent);
             continue;
@@ -295,4 +320,5 @@ void socket_can::tx() {
             if (error_callback_) error_callback_(r.seq, r.cmd, CommandError::SendFailed);
         }
     }
+    logOtaTiming();
 }

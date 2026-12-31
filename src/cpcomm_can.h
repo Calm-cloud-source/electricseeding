@@ -20,12 +20,13 @@ public:
 
 protected:
     bool send(uint32_t id, const uint8_t data[8], uint8_t dlc) override;
-    bool recv(uint32_t& id, uint8_t data[8]) override;
+    bool recv(uint32_t& id, uint8_t data[8], uint8_t &dlc) override;
 
 private:
     struct received_frame {
         uint32_t id;
-        std::array<uint8_t, 8> data;
+        std::array<uint8_t, 8> data{};
+        uint8_t dlc = 0;
     };
 
     int channel_ = 2;

@@ -14,14 +14,16 @@ class ControllerOtaProtocol
 {
 public:
     enum Target { MainController, SubControllers };
-    enum State { Idle, AwaitTrigger, AwaitVersion, AwaitDigest, AwaitHeader,
+    enum State { Idle, AwaitTrigger, AwaitVersion, AwaitBootloaderProbe, AwaitBootloader, AwaitStart, AwaitDigest, AwaitHeader,
                  AwaitProgress, AwaitEnd, Transferred, Failed };
     struct Frame { quint32 id; QByteArray data; };
 
     bool start(Target target, const QByteArray &image, const QByteArray &version,
                QVector<Frame> *out, QString *error);
     bool accept(quint32 id, const QByteArray &data, QVector<Frame> *out, QString *error);
+    bool triggerAfterProbe(QVector<Frame> *out, QString *error);
     bool retry(QVector<Frame> *out, QString *error);
+    quint32 responseId() const { return 0x7F0; }
     State state() const { return m_state; }
     int bytesAcknowledged() const { return m_offset; }
     int totalBytes() const { return m_image.size(); }
@@ -31,17 +33,21 @@ private:
     Frame makeTrigger() const;
     QVector<Frame> makeDigestFrames() const;
     Frame makeHeader() const;
+    Frame makeEnd() const;
     QVector<Frame> makeDataFrames() const;
+    bool acceptResponse(const QByteArray &data, QVector<Frame> *out, QString *error);
     bool fail(const QString &message, QString *error);
     State m_state = Idle;
     Target m_target = MainController;
     QByteArray m_image;
+    QByteArray m_wireImage;
     QByteArray m_version;
     QByteArray m_digest;
     int m_offset = 0;
-    int m_batch = 1;
     int m_batchBytes = 0;
-    quint8 m_batchSequence = 1;
+    quint8 m_batchSequence = 2;
+    int m_gapRetries = 0;
+    int m_batchRetries = 0;
 };
 
 #endif

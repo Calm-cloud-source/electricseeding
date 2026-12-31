@@ -50,14 +50,14 @@ int main(int argc, char **argv)
     const QByteArray binary = QByteArray::fromHex("1020304050");
     check("synthetic main HEX parses", FirmwareImage::parseIntelHex(hexImage(0x08020000, binary), &image, &error));
     check("main image converted exactly", ControllerFirmware::prepare(ControllerFirmware::Main, image, &a, &error) && a.binary == binary);
-    check("version uses 18 ASCII bytes derived from SHA-256", a.version.size() == 18 &&
-          a.version == "M-" + QCryptographicHash::hash(binary, QCryptographicHash::Sha256).toHex().left(16));
+    check("version uses 17 ASCII bytes derived from SHA-256", a.version.size() == 17 &&
+          a.version == "M-" + QCryptographicHash::hash(binary, QCryptographicHash::Sha256).toHex().left(15));
     check("same image has stable version", ControllerFirmware::prepare(ControllerFirmware::Main, image, &b, &error) && a.version == b.version);
     check("main firmware rejected for sub target", !ControllerFirmware::prepare(ControllerFirmware::Sub, image, &b, &error) && b.binary.isEmpty());
     check("sub base parses", FirmwareImage::parseIntelHex(hexImage(0x08000000, binary), &image, &error));
     check("sub firmware converted exactly", ControllerFirmware::prepare(ControllerFirmware::Sub, image, &b, &error) && b.binary == binary);
-    check("sub version has target-specific identifier", b.version.size() == 18 &&
-          b.version == "S-" + QCryptographicHash::hash(binary, QCryptographicHash::Sha256).toHex().left(16));
+    check("sub version has target-specific identifier", b.version.size() == 17 &&
+          b.version == "S-" + QCryptographicHash::hash(binary, QCryptographicHash::Sha256).toHex().left(15));
     check("sub firmware rejected for main target", !ControllerFirmware::prepare(ControllerFirmware::Main, image, &b, &error) && b.binary.isEmpty());
     check("unknown target rejected", !ControllerFirmware::prepare(static_cast<ControllerFirmware::Target>(-1), image, &b, &error));
     check("oversize image parses", FirmwareImage::parseIntelHex(hexImage(0x08020000, QByteArray(255 * 512 + 1, 'x')), &image, &error));
@@ -79,7 +79,7 @@ int main(int argc, char **argv)
         check("reference HEX converts", prepared);
         check("converted stream equals every reference BIN byte", prepared && a.binary == reference.readAll());
         check("reference identifier is deterministic", prepared &&
-              a.version == QByteArray(sub ? "S-" : "M-") + QCryptographicHash::hash(a.binary, QCryptographicHash::Sha256).toHex().left(16));
+              a.version == QByteArray(sub ? "S-" : "M-") + QCryptographicHash::hash(a.binary, QCryptographicHash::Sha256).toHex().left(15));
         check("reference firmware rejected for other target", parsed && !ControllerFirmware::prepare(other, image, &b, &error));
     }
     return failures ? 1 : 0;

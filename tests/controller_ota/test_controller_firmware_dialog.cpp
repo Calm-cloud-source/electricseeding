@@ -6,7 +6,9 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QLabel>
+#include <QKeyEvent>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QTemporaryDir>
@@ -83,6 +85,10 @@ int main(int argc, char **argv)
         QCoreApplication::processEvents();
         check("dialog layout keeps upgrade button inside window",
               dialog.rect().contains(QRect(button->mapTo(&dialog, QPoint()), button->size())));
+        auto *trace = dialog.findChild<QPlainTextEdit *>("controllerResponseTrace");
+        check("response log is visible inside either target dialog",
+              trace && trace->isVisible() && trace->isReadOnly() &&
+              dialog.rect().contains(QRect(trace->mapTo(&dialog, QPoint()), trace->size())));
         check("opposite target HEX is inspected", dialog.loadHex(target ? mainPath : subPath));
         check("opposite target HEX cannot be exported", !dialog.saveConvertedBinary(directory.filePath("wrong.bin"), &error));
     }
@@ -95,27 +101,26 @@ int main(int argc, char **argv)
     ControllerOtaSession session([&](quint32 id, const QByteArray &data, ControllerOtaSession::Completion done) {
         ++sendCount;
         QByteArray response;
-        if (id == 0x700) {
-            const int opcode = quint8(data[0]);
-            if (opcode == 1) { trigger = data; response = ack(0, 1); }
-            if (opcode == 6) {
-                sentVersion += data.mid(2);
-                if (quint8(data[1]) == 2) response = ack(0, 6);
-            }
-            if (opcode == 2) {
-                sentDigest += data.mid(2);
-                if (quint8(data[1]) == 3) response = ack(0, 2);
-            }
-            if (opcode == 7) {
-                batchCount = quint8(data[3]); batchFrames = 0;
-                response = ack(quint8(data[1]), 7, quint8(data[1]), batchCount);
-            }
-            if (opcode == 3) response = ack(0, 3);
-        } else {
+        const QByteArray ok(1, char(0));
+        if (id == 0x700 && data[0] == 0x01) {
+            if (trigger.isEmpty()) trigger = data; else response = ok;
+        } else if (id == 0x700 && data[0] == 0x06) {
+            sentVersion += data.mid(2);
+            if (data[1] == 3) response = QByteArray::fromHex("250001");
+        } else if (id == 0x700 && data[0] == 0x02) {
+            sentDigest += data.mid(2);
+            if (data[1] == 3) response = ok;
+        } else if (id == 0x700 && data[0] == 0x07) {
+            batchCount = quint8(data[3]); batchFrames = 0; response = ok;
+        } else if (id == 0x700 && data[0] == 0x03) response = ok;
+        else {
             transferred += data;
-            if (++batchFrames == batchCount) response = progress(transferred.size(), expected.size());
+            if (++batchFrames == batchCount) response = progress(qMin(transferred.size(), expected.size()), expected.size());
         }
-        if (!response.isEmpty()) receiver->receive(0x7F0, response);
+        if (!response.isEmpty()) {
+            receiver->observeCanFrame(0x7F0, response);
+            receiver->receive(0x7F0, response);
+        }
         done(true);
         return true;
     });
@@ -128,6 +133,10 @@ int main(int argc, char **argv)
     auto *start = dialog.findChild<QPushButton *>("startControllerUpgradeButton");
     auto *status = dialog.findChild<QLabel *>("controllerFirmwareStatusLabel");
     auto *bar = dialog.findChild<QProgressBar *>("controllerFirmwareProgress");
+    auto *closeButton = dialog.findChild<QPushButton *>("closeControllerUpgradeButton");
+    auto *lockHint = dialog.findChild<QLabel *>("controllerTransferLockHint");
+    auto *chooseButton = dialog.findChild<QPushButton *>("selectControllerHexButton");
+    auto *exportButton = dialog.findChild<QPushButton *>("exportControllerBinButton");
     start->click();
     check("unsafe readiness blocks all CAN frames", sendCount == 0 && status->text().contains("尚未停稳"));
     ready = true;
@@ -157,20 +166,44 @@ int main(int argc, char **argv)
             if (button->text() == "确认升级") { button->click(); return; }
     });
     start->click();
-    check("confirmed operation starts session", session.active() && sendCount == 1);
+    check("confirmed operation starts session", session.active() && sendCount == 0);
+    check("active transfer locks controls and shows wait hint",
+          closeButton && !closeButton->isEnabled() && lockHint && lockHint->isVisible() &&
+          chooseButton && !chooseButton->isEnabled() && exportButton && !exportButton->isEnabled() &&
+          !start->isEnabled());
+    check("controller dialog blocks interaction with other app windows",
+          dialog.windowModality() == Qt::ApplicationModal && QApplication::activeModalWidget() == &dialog &&
+          !(dialog.windowFlags() & Qt::WindowMinimizeButtonHint));
+    QDialog *base = &dialog;
+    base->accept();
+    base->done(QDialog::Accepted);
+    base->reject();
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(&dialog, &escape);
+    check("accept, done, reject and Escape cannot exit while transferring", dialog.isVisible() && session.active());
     check("dialog cannot close during transfer", !dialog.close() && dialog.isVisible());
     QElapsedTimer wait; wait.start();
-    while (session.active() && wait.elapsed() < 3000) {
+    while (session.active() && wait.elapsed() < 5000) {
         QCoreApplication::processEvents(); QThread::msleep(1);
     }
-    check("UI sends exact prepared BIN", !session.active() && transferred == expected);
-    check("UI sends deterministic 18-byte version and exact MD5",
-          sentVersion == QByteArray(target ? "S-" : "M-") + QCryptographicHash::hash(expected, QCryptographicHash::Sha256).toHex().left(16) &&
+    check("UI sends exact prepared BIN", !session.active() && transferred == expected + QByteArray(4, char(0xff)));
+    check("UI sends deterministic version and exact MD5",
+          sentVersion == (QByteArray(target ? "S-" : "M-") + QCryptographicHash::hash(expected, QCryptographicHash::Sha256).toHex().left(15)).leftJustified(18, '\0') &&
           sentDigest == QCryptographicHash::hash(expected, QCryptographicHash::Md5));
     check("UI sent correct main/sub trigger", trigger.left(3) == QByteArray::fromHex(target ? "015355" : "015356"));
     check("100 percent reports transfer, not installation", bar->value() == 100 && status->text().contains("核实") &&
           status->text().contains(target ? "主控已接收分控固件" : "传输完成") &&
           (!target || !status->text().contains("主控将重启")) && !start->isEnabled());
+    check("completion unlocks the close and file controls",
+          closeButton->isEnabled() && chooseButton->isEnabled() && !lockHint->isVisible());
+    {
+        auto *trace = dialog.findChild<QPlainTextEdit *>("controllerResponseTrace");
+        check("either target displays English progress and completion without raw frames",
+              trace && trace->toPlainText().contains("Data reported: 4/4 bytes") &&
+              trace->toPlainText().contains("Transfer complete. Verify controller.") &&
+              !trace->toPlainText().contains("ID=0x7F0") &&
+              !trace->toPlainText().contains("DATA="));
+    }
     if (target) {
         check("completed sub transfer leaves distribution unconfirmed", session.distributionPending());
         dialog.loadHex(subPath);
@@ -202,8 +235,23 @@ int main(int argc, char **argv)
         start->click();
         check("verified distribution permits review of a new transfer without sending", sendCount == before && !session.distributionPending());
     }
-    if (qEnvironmentVariableIsSet("CONTROLLER_OTA_PREVIEW"))
+    if (!target && qEnvironmentVariableIsSet("CONTROLLER_OTA_PREVIEW"))
         check("controller upgrade preview saved", dialog.grab().save("/tmp/electricseeding-controller-ota-preview.png"));
+    check("finished transfer permits closing the dialog", dialog.close() && !dialog.isVisible());
     }
+    ControllerOtaSession interrupted([](quint32, const QByteArray &, ControllerOtaSession::Completion) { return true; });
+    ControllerFirmwareDialog interruptedDialog(ControllerFirmwareDialog::MainController, nullptr, &interrupted);
+    auto *interruptedTrace = interruptedDialog.findChild<QPlainTextEdit *>("controllerResponseTrace");
+    QString interruptedError;
+    interrupted.start(ControllerOtaProtocol::MainController, "x", "v1", &interruptedError);
+    interruptedDialog.show();
+    QCoreApplication::processEvents();
+    interrupted.observeCanFrame(0x7F0, QByteArray::fromHex("2301000000020000"));
+    interrupted.stop("test interruption");
+    check("interrupted transfer shows English stop rather than success",
+          interruptedTrace && interruptedTrace->toPlainText().contains("Data reported: 1/2 bytes") &&
+          interruptedTrace->toPlainText().contains("Transfer stopped.") &&
+          !interruptedTrace->toPlainText().contains("Transfer complete."));
+    check("interrupted transfer unlocks the dialog", interruptedDialog.close() && !interruptedDialog.isVisible());
     return failures ? 1 : 0;
 }

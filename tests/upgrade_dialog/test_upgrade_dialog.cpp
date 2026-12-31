@@ -1,6 +1,7 @@
 // 说明：检查升级查询、下载、选择文件和安装界面的行为。
 #include "../../src/upgradedialog.h"
 #include "../../src/updatenotifier.h"
+#include "../../src/controllerotasession.h"
 
 #include <QApplication>
 #include <QElapsedTimer>
@@ -38,6 +39,7 @@ struct UpgradeDialogTestAccess
     static bool signature(const UpgradeDialog &dialog) { return dialog.m_downloadingSignature; }
     static QString path(const UpgradeDialog &dialog) { return dialog.m_currentDownloadPath; }
     static QString selected(const UpgradeDialog &dialog) { return dialog.m_packagePath; }
+    static void selectPackage(UpgradeDialog &dialog) { dialog.m_packagePath = QStringLiteral("test.deb"); }
 };
 
 namespace {
@@ -1193,6 +1195,32 @@ int main(int argc, char **argv)
     const QString packageApi = "https://api.github.com/repos/Calm-cloud-source/electricseeding/releases/assets/100";
     const QString signatureApi = "https://api.github.com/repos/Calm-cloud-source/electricseeding/releases/assets/101";
     bool ok = true;
+    {
+        FakeNetwork network;
+        ControllerOtaSession session([](quint32, const QByteArray &, ControllerOtaSession::Completion) { return true; });
+        UpgradeDialog dialog([] { return false; }, nullptr, &network, "1.0.4-40");
+        dialog.setControllerUpgradeContext(&session, [] { return QString(); });
+        dialog.show();
+        QCoreApplication::processEvents();
+        QString error;
+        const bool started = session.start(ControllerOtaProtocol::MainController, "x", "v1", &error);
+        QDialog *base = &dialog;
+        base->accept();
+        base->done(QDialog::Accepted);
+        base->reject();
+        const bool blocked = dialog.isVisible() && !dialog.close() && dialog.isVisible();
+        UpgradeDialogTestAccess::selectPackage(dialog);
+        QPushButton *install = dialog.findChild<QPushButton *>("installButton");
+        install->setEnabled(true);
+        install->click();
+        QLabel *status = dialog.findChild<QLabel *>("updateStatusLabel");
+        const bool installBlocked = status && status->text().contains("升级传输进行中");
+        session.stop("test complete");
+        const bool closedAfter = dialog.close() && !dialog.isVisible();
+        const bool passed = started && blocked && installBlocked && closedAfter;
+        std::cout << (passed ? "PASS" : "FAIL") << ": active controller transfer blocks closing and APP installation" << std::endl;
+        ok &= passed;
+    }
     {
         FakeNetwork network;
         addApiAssets(network, versioned, packageApi, signatureApi);

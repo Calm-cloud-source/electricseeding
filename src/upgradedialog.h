@@ -20,6 +20,7 @@ class QNetworkReply;
 class QProgressBar;
 class QPushButton;
 class QProcess;
+class QCloseEvent;
 class ControllerOtaSession;
 
 class UpgradeDialog : public QDialog
@@ -68,6 +69,8 @@ private:
     void showStatus(const QString &message, bool error = false);
     void setBusy(bool busy);
     void loadLastStatus();
+    void done(int result) override;
+    void closeEvent(QCloseEvent *event) override;
 
     std::function<bool()> m_isMachineWorking;
     QNetworkAccessManager m_ownedNetwork;

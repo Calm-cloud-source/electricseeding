@@ -37,10 +37,12 @@ bool cpcomm_can::open(const char* ifname) {
         protocol_->setCanFrameRxCallback([this](CPCanFrameStruct* frame) {
             // SDK 回调的数据只在回调期间有效，复制后交给原接收线程处理。
             if (!frame || frame->channel != channel_ || frame->idType ||
-                frame->remote || frame->dlc != 8) return;
+                frame->remote || frame->dlc == 0 || frame->dlc > 8 ||
+                (frame->dlc != 8 && frame->stdId != 0x200 && frame->stdId != 0x7F0)) return;
             received_frame received;
             received.id = frame->stdId;
-            std::memcpy(received.data.data(), frame->data, 8);
+            received.dlc = frame->dlc;
+            std::memcpy(received.data.data(), frame->data, frame->dlc);
             {
                 std::lock_guard<std::mutex> lock(receive_mutex_);
                 // 限制缓存，接收积压时丢弃最旧一帧，避免内存持续增长。
@@ -99,7 +101,7 @@ bool cpcomm_can::send(uint32_t id, const uint8_t data[8], uint8_t dlc) {
 }
 
 // 从厂商接口读取一帧 CAN 数据。
-bool cpcomm_can::recv(uint32_t& id, uint8_t data[8]) {
+bool cpcomm_can::recv(uint32_t& id, uint8_t data[8], uint8_t &dlc) {
     std::unique_lock<std::mutex> lock(receive_mutex_);
     // 与 SocketCAN 相同，最多等100ms，供公共接收逻辑检查应答超时和退出。
     if (!receive_cv_.wait_for(lock, std::chrono::milliseconds(100),
@@ -109,6 +111,7 @@ bool cpcomm_can::recv(uint32_t& id, uint8_t data[8]) {
     const auto frame = received_frames_.front();
     received_frames_.pop();
     id = frame.id;
-    std::memcpy(data, frame.data.data(), 8);
+    dlc = frame.dlc;
+    std::memcpy(data, frame.data.data(), dlc);
     return true;
 }

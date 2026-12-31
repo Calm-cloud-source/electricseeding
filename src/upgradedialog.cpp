@@ -4,6 +4,7 @@
 #include "controllerfirmwaredialog.h"
 #include "controllerotasession.h"
 
+#include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
@@ -237,6 +238,7 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
     m_masterUpgradeButton = new QPushButton(Language::text("主控固件"), controllerCard);
     m_masterUpgradeButton->setObjectName("masterUpgradeButton");
     connect(m_masterUpgradeButton, &QPushButton::clicked, this, [this] {
+        if (m_busy || (m_controllerSession && m_controllerSession->active())) return;
         ControllerFirmwareDialog dialog(ControllerFirmwareDialog::MainController, this,
                                         m_controllerSession, m_controllerReadiness);
         dialog.exec();
@@ -244,6 +246,7 @@ UpgradeDialog::UpgradeDialog(const std::function<bool()> &isMachineWorking, QWid
     m_slaveUpgradeButton = new QPushButton(Language::text("分控固件"), controllerCard);
     m_slaveUpgradeButton->setObjectName("slaveUpgradeButton");
     connect(m_slaveUpgradeButton, &QPushButton::clicked, this, [this] {
+        if (m_busy || (m_controllerSession && m_controllerSession->active())) return;
         ControllerFirmwareDialog dialog(ControllerFirmwareDialog::SubControllers, this,
                                         m_controllerSession, m_controllerReadiness);
         dialog.exec();
@@ -296,6 +299,22 @@ void UpgradeDialog::setControllerUpgradeContext(ControllerOtaSession *session,
 {
     m_controllerSession = session;
     m_controllerReadiness = readiness;
+}
+
+// 子级控制器传输未结束时，升级中心也不能被关闭。
+void UpgradeDialog::done(int result)
+{
+    if (m_controllerSession && m_controllerSession->active()) return;
+    QDialog::done(result);
+}
+
+void UpgradeDialog::closeEvent(QCloseEvent *event)
+{
+    if (m_controllerSession && m_controllerSession->active()) {
+        event->ignore();
+        return;
+    }
+    QDialog::closeEvent(event);
 }
 
 // 显示普通状态或错误提示。
@@ -1064,6 +1083,10 @@ bool UpgradeDialog::isTemporaryDownload(const QString &path) const
 void UpgradeDialog::beginInstall()
 {
     if (m_busy || m_packagePath.isEmpty()) return;
+    if (m_controllerSession && m_controllerSession->active()) {
+        showStatus(Language::text("升级传输进行中，请等待结果。"), true);
+        return;
+    }
     if (m_isMachineWorking && m_isMachineWorking()) {
         showStatus(Language::text("设备仍在作业或行驶，请停机后再升级。"), true);
         return;
@@ -1073,6 +1096,10 @@ void UpgradeDialog::beginInstall()
         "请确认设备已安全停机、供电稳定，安装期间不要断电。\n\n确定继续吗？"),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (answer != QMessageBox::Yes) return;
+    if (m_controllerSession && m_controllerSession->active()) {
+        showStatus(Language::text("升级传输进行中，请等待结果。"), true);
+        return;
+    }
     m_serviceBuffer.clear();
     setBusy(true);
     showStatus(Language::text("正在验证升级包，请稍候…"));

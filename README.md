@@ -159,10 +159,10 @@ cp CMakeUserPresets.example.json CMakeUserPresets.json
 
 模板默认 SDK 位于 `~/Desktop/Quectel/cpdevice-cross`；如果实际位置不同，请修改 `CMakeUserPresets.json` 中的路径。本机预设不提交到 Git，不要用模板覆盖已有的本机配置。
 
-使用 `quectel-arm64-release` 用户预设交叉编译，新建构建目录时默认产物为 `build/device/electricseeding_1.0.4-34_arm64.deb`：
+使用 `quectel-arm64-release` 用户预设交叉编译，新建构建目录时默认产物为 `build/device/electricseeding_1.0.4-42_arm64.deb`：
 
 ~~~sh
-cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=34
+cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=42
 cmake --build --preset quectel-arm64-release
 cpack --config build/device/CPackConfig.cmake -B build/device -G DEB
 ~~~
@@ -239,23 +239,35 @@ python3 /usr/lib/electricseeding/dns-check.py --check
 发布新版本时，在构建电脑上提高 Debian 发行号（必须高于平板已安装的版本），重新编译、打包并签名。例如：
 
 ~~~sh
-cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=34
+cmake --preset quectel-arm64-release -DELECTRICSEEDING_DEBIAN_RELEASE=42
 cmake --build --preset quectel-arm64-release
 cpack --config build/device/CPackConfig.cmake -B build/device -G DEB
-sh scripts/sign-update.sh build/device/electricseeding_1.0.4-34_arm64.deb
+sh scripts/sign-update.sh build/device/electricseeding_1.0.4-42_arm64.deb
 ~~~
 
-将生成的 `electricseeding_1.0.4-34_arm64.deb` 和 `electricseeding_1.0.4-34_arm64.deb.sig` 一起上传到 GitHub 的新 Release，并发布为最新版本；仓库需允许平板匿名访问，平板也必须能访问 GitHub API。每个 Release 只上传一个带版本号的 ARM64 安装包，文件名和发布标签中的版本号必须与包内版本一致，签名文件名必须是完整安装包名加 `.sig`。新程序优先识别带版本号的文件，也兼容旧的固定文件名；旧版程序若要在线升级，发布中还需提供固定名称 `electricseeding_latest_arm64.deb` 及其 `.sig` 副本，或改用 U 盘安装。若使用其他下载服务，同一路径加 `.sig` 也必须能下载到签名。签名私钥默认在构建电脑的 `~/.local/share/electricseeding-ota/private.pem`，不在 Git 仓库和安装包中；请妥善离线备份并保护，丢失后现有设备无法直接接受新签名。可使用 `ELECTRICSEEDING_SIGNING_KEY` 指定私钥路径；公钥存放于 `packaging/ota-public-key.pem`。
+将生成的 `electricseeding_1.0.4-42_arm64.deb` 和 `electricseeding_1.0.4-42_arm64.deb.sig` 一起上传到 GitHub 的新 Release，并发布为最新版本；仓库需允许平板匿名访问，平板也必须能访问 GitHub API。每个 Release 只上传一个带版本号的 ARM64 安装包，文件名和发布标签中的版本号必须与包内版本一致，签名文件名必须是完整安装包名加 `.sig`。新程序优先识别带版本号的文件，也兼容旧的固定文件名；旧版程序若要在线升级，发布中还需提供固定名称 `electricseeding_latest_arm64.deb` 及其 `.sig` 副本，或改用 U 盘安装。若使用其他下载服务，同一路径加 `.sig` 也必须能下载到签名。签名私钥默认在构建电脑的 `~/.local/share/electricseeding-ota/private.pem`，不在 Git 仓库和安装包中；请妥善离线备份并保护，丢失后现有设备无法直接接受新签名。可使用 `ELECTRICSEEDING_SIGNING_KEY` 指定私钥路径；公钥存放于 `packaging/ota-public-key.pem`。
 
 本地升级验证可先手动安装 `1.0.4-11`，再使用签名的 `1.0.4-11.1` 测试包；两者功能相同，仅用于测试安装流程。修复版安装失败后可查看升级中心提示和 `sudo cat /var/lib/electricseeding-ota/install.log`，也可查看系统日志 `sudo journalctl -u 'electricseeding-ota@*'`。安装日志包含上次 APT 安装失败的输出，仅 root 可读取；必要时使用已验证的安装包手动修复。
 
 ### 控制器固件升级开发状态
 
-主控与分控使用不同的固件。各自入口可选择本地或 U 盘 HEX，验证记录后，仅接受一个连续地址段，主控必须从 `0x08020000` 开始，分控必须从 `0x08000000` 开始，按地址顺序转成 BIN；规则以提供的两对 FSE100 HEX／BIN 样本为依据。多段、不同起始地址或超过 `130560` 字节的文件会被拒绝，不能推断空位填充值或批次号回绕行为。也可在升级前导出转换后的 BIN 进行核对。根据 BIN 的 SHA-256 前 16 位分别加上 `M-`／`S-`，生成 18 字节 OTA 版本标识：相同内容标识相同，但该标识不能用于比较版本先后，也不能证明固件型号或设备已安装。选择正确入口后仍须确认固件来源和适用型号。
+主控与分控使用不同的固件。各自入口可选择本地或 U 盘 HEX，验证记录后，仅接受一个连续地址段，主控必须从 `0x08020000` 开始，分控必须从 `0x08000000` 开始，按地址顺序转成 BIN；规则以提供的两对 FSE100 HEX／BIN 样本为依据。多段、不同起始地址或超过 `130048` 字节的文件会被拒绝，不能推断空位填充值或批次号回绕行为。也可在升级前导出转换后的 BIN 进行核对。根据 BIN 的 SHA-256 前 15 位分别加上 `M-`／`S-`，生成 17 字节 OTA 版本标识：相同内容标识相同，但该标识不能用于比较版本先后，也不能证明固件型号或设备已安装。选择正确入口后仍须确认固件来源和适用型号。
 
-主控和分控 CAN 升级都须有实时主控心跳、主控待机和有效车速为零的反馈；车速为 `--` 时不能自动确认停稳。用户需确认固件型号、所有电机停止及供电稳定。升级期间保持供电和 CAN 连接，不关闭 APP；发现车辆运动或播种／充种时停止发送。100% 表示数据批次已获确认；收到 END 成功应答只表示主控接收并校验完成。主控固件此后重启，必须等待并核实实际运行版本；未收到 END 应答也有可能是主控已重启，应先核实设备状态。其他失败后需等主控退出旧会话至少 6 秒再重试。
+主控和分控 CAN 升级都须有实时主控心跳、主控待机和有效车速为零的反馈；车速为 `--` 时不能自动确认停稳。用户需确认固件型号、所有电机停止及供电稳定。升级期间保持供电和 CAN 连接，不关闭 APP；发现车辆运动或播种／充种时停止发送。100% 表示数据批次已获确认；收到 END 应答只表示结束指令已获应答，实际校验及安装结果仍需核实。主控可能随后重启，必须等待并核实实际运行版本；未收到 END 应答也有可能是主控已重启，应先核实设备状态。其他失败后需等主控退出旧会话至少 6 秒再重试。
 
-分控固件由主控接收后再向分控分发，协议未提供各分控分发完成或升级结果反馈，因此不能将 100% 或 END 成功当作各分控升级成功。发送分控 END 前，APP 会持久记录分发状态未确认，即使结束应答丢失或 APP 重启也会保留；再次开始任一控制器升级前，用户必须先核实所有分控分发已停止，并在提示中确认。状态文件无法保存时不会发送分控 END。协议中 MD5 超时重发与严格顺序存在歧义，超过 255 批的回绕也未定义；控制器 OTA 目前只经过模拟测试，尚未连接真实平板、主控和分控联调。协议中的 MD5 只能核对传输内容，不能验证固件发布者身份。
+根据主控工程师提供的 `main_ota_stress_md5.py` 的实际构帧及用户确认，主控与分控使用相同 CAN 升级流程：先监听引导程序 1.5 秒，未发现时 `0x700` 发送触发、三帧版本、再次 START、三帧 MD5、批头和结束，`0x710`～`0x74F` 发送数据，`0x7F0` 接收应答。版本帧序号 1～3，每帧六字节；MD5 分为 6／6／4 字节；批头是四字节，结束帧是五字节。主控触发标识为 `53 56`，分控为 `53 55`。已有 CAN 盒模拟器仅模拟主控入口，不模拟分控分发；分控新流程仍需实际设备联调。
+
+两个路径末尾不足 8 字节时以 `FF` 补齐，长度和标准 MD5 按原始 BIN 计算。`cal_crc.py`、真实设备成功日志和设备版本规则仍需工程师核对；脚本只定义了前 32 帧的缺帧掩码。Windows CANalyst-II 隔离台架模拟器记录逐帧收发，可测试主控路径的数据完整性，模拟结果不能证明真实主控兼容或烧录成功。
+
+`1.0.4-38` 主控升级调整了数据帧调度：发送完成后在 CAN 发送线程安排下一帧，保持至少 1 ms 间隔、每次最多一帧在发送队列；每 8 帧回到界面线程处理运动及停止事件，依然逐批等待主控确认。主控 END 保留原有格式，不重发；等待应答延长至 20 秒，发送 END 之前的应答不会被当作结束成功。实际速度与设备兼容性仍需现场验证。
+
+升级结束附近通过 APP 接收链路的标准数据帧、结束帧排队及发送回调时刻，以及数据帧排队/发送接口耗时汇总，记录在 `/var/log/electricseeding/electricseeding.log`，标记为 `CONTROLLER_OTA`。回调仅表示接口接受发送，不能证明帧已实际出现在总线上；软件日志不包含被底层过滤的帧，不能替代独立 CAN 抓包。复测后可复制日志给工程师，并用 CAN 盒同时记录 END 和主控应答的 ID、DLC、数据和时刻。
+
+`1.0.4-42` 的主控和分控升级窗口仅以英文逐行显示设备上报的进度，例如 `Data reported: 512/86824 bytes`；传输结束后显示结果。数值来自 `0x7F0`、Data0 为 `23` 的完整八字节报文，其中 Data1–4、Data5–7 分别按小端序解析为已写入字节数和总字节数。显示的原始上报值不代表已通过升级状态机校验；结束应答也不代表设备已安装成功。画面和日志按小批次刷新，正常结束或中止时刷新剩余记录。
+
+`1.0.4-41` 控制器固件传输期间锁定主控或分控升级窗口，阻止返回、关闭和操作 APP 其他窗口；升级中心不能在传输期间关闭或发起 APP 安装。传输完成、失败或中止后解除窗口锁定。分控固件由主控接收后可能继续分发，无法由传输结束推断分发完成，仍须逐一核实。
+
+分控固件由主控接收后再向分控分发，协议未提供各分控分发完成或升级结果反馈，因此不能将 100% 或 END 成功当作各分控升级成功。发送分控 END 前，APP 会持久记录分发状态未确认，即使结束应答丢失或 APP 重启也会保留；再次开始任一控制器升级前，用户必须先核实所有分控分发已停止，并在提示中确认。状态文件无法保存时不会发送分控 END。批次号从 2 开始，序号回绕未确认，暂不发送超过 254 批的固件；此前主控真机数据传输完成但结束应答未确认，分控真机和本次协议统一修改仍需联调。协议中的 MD5 只能核对传输内容，不能验证固件发布者身份。
 
 ## Git 版本保存
 

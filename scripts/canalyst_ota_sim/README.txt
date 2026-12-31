@@ -1,6 +1,8 @@
 CANalyst-II 主控 OTA 台架模拟工具
 ================================
 
+本工具仅模拟 1.0.4-37 主控升级；请优先使用免安装包中的 README_vendor_portable.txt。
+
 用途：Windows 电脑连接 CANalyst-II，模拟主控的待机心跳和 OTA 应答，
 用于检查平板 APP 的发送流程。工具会检查收到的字节数及 MD5。
 这不是主控固件，也不会给真实主控烧录或验证真实设备的 Bootloader。

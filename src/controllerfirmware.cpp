@@ -19,19 +19,20 @@ bool ControllerFirmware::prepare(Target target, const FirmwareImage &image, Prep
     // 根据当前提供的主控、分控样本分别限定连续镜像的起始地址。
     const quint32 start = target == Main ? 0x08020000u : 0x08000000u;
     if (!image.toContiguousBinary(start, &binary, error)) return false;
-    // The device's one-byte batch-number rollover is unspecified. Refuse a
-    // stream that would require a 256th batch, even if the HEX is otherwise valid.
-    if (binary.isEmpty() || binary.size() > 255 * 512) {
-        if (error) *error = Language::text("固件为空或超过当前协议可确认的批次数上限（130560 字节）");
+    // The script starts at sequence 2; do not assume how the device handles
+    // wrapping after sequence 255.
+    const int limit = 254 * 512;
+    if (binary.isEmpty() || binary.size() > limit) {
+        if (error) *error = Language::text("固件为空或超过当前协议可确认的批次数上限");
         return false;
     }
     const QByteArray sha = QCryptographicHash::hash(binary, QCryptographicHash::Sha256).toHex();
     out->binary = binary;
     out->sha256 = sha;
-    // Content-based, stable across devices/build machines, exactly 18 ASCII
+    // Content-based, stable across devices/build machines, exactly 17 ASCII
     // bytes. This identifier cannot prove installation or establish ordering.
     // 此标识用于区分内容，不用于判断版本新旧或证明设备安装成功。
-    out->version = QByteArray(target == Main ? "M-" : "S-") + sha.left(16);
+    out->version = QByteArray(target == Main ? "M-" : "S-") + sha.left(15);
     if (error) error->clear();
     return true;
 }

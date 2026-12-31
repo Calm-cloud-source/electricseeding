@@ -72,7 +72,7 @@ private:
     void finishRowSeedingCoefficient(int result);
     void queryControllerInfo();
     QString controllerUpgradeReadiness() const;
-    void handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data);
+    void handleCanFrame(uint32_t id, const std::array<uint8_t, 8> &data, uint8_t dlc);
 
     Profile *m_profile;
     UpdateNotifier *m_updateNotifier;

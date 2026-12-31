@@ -12,9 +12,11 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QScrollBar>
 #include <QVBoxLayout>
 
 namespace {
@@ -30,7 +32,10 @@ ControllerFirmwareDialog::ControllerFirmwareDialog(Target target, QWidget *paren
     const QString name = target == MainController ? Language::text("主控") : Language::text("分控");
     setWindowTitle(name + Language::text("固件升级"));
     setObjectName("controllerFirmwareDialog");
-    setFixedSize(720, 520);
+    // 阻止在固件传输期间操作 APP 的其他窗口。
+    setWindowModality(Qt::ApplicationModal);
+    setWindowFlags(windowFlags() & ~Qt::WindowMinimizeButtonHint & ~Qt::WindowMaximizeButtonHint);
+    setFixedSize(QSize(800, 700));
     setStyleSheet(
         "#controllerFirmwareDialog { background: #F3F7FA; }"
         "QLabel { color: #263A4A; font-family: MiSans; font-size: 16px; }"
@@ -40,7 +45,9 @@ ControllerFirmwareDialog::ControllerFirmwareDialog(Target target, QWidget *paren
         "QPushButton:pressed { background: #BBDCF0; }"
         "QPushButton:disabled { background: #F0F2F4; color: #9CAAB3; border-color: #E1E7EA; }"
         "QProgressBar { border: none; border-radius: 5px; background: #E9F0F4; height: 10px; }"
-        "QProgressBar::chunk { border-radius: 5px; background: #2E89C9; }");
+        "QProgressBar::chunk { border-radius: 5px; background: #2E89C9; }"
+        "QPlainTextEdit#controllerResponseTrace { background: #142B39; color: #E4F2F8; border: 1px solid #294A5C; border-radius: 8px; padding: 8px; font-size: 14px; selection-background-color: #287BAA; }"
+        "QPlainTextEdit#controllerResponseTrace QScrollBar:vertical { width: 20px; }");
 
     QVBoxLayout *outer = new QVBoxLayout(this);
     outer->setContentsMargins(28, 24, 28, 24);
@@ -50,7 +57,13 @@ ControllerFirmwareDialog::ControllerFirmwareDialog(Target target, QWidget *paren
     heading->setObjectName("controllerFirmwareHeading");
     headingRow->addWidget(heading);
     headingRow->addStretch();
+    m_transferLockHint = new QLabel(Language::text("升级中，请等待结果"), this);
+    m_transferLockHint->setObjectName("controllerTransferLockHint");
+    m_transferLockHint->setStyleSheet("color: #B66C12; font-size: 14px; font-weight: 600;");
+    m_transferLockHint->setVisible(false);
+    headingRow->addWidget(m_transferLockHint);
     m_closeButton = new QPushButton(Language::text("关闭"), this);
+    m_closeButton->setObjectName("closeControllerUpgradeButton");
     connect(m_closeButton, &QPushButton::clicked, this, &ControllerFirmwareDialog::reject);
     headingRow->addWidget(m_closeButton);
     outer->addLayout(headingRow);
@@ -98,6 +111,18 @@ ControllerFirmwareDialog::ControllerFirmwareDialog(Target target, QWidget *paren
     m_statusLabel->setObjectName("controllerFirmwareStatusLabel");
     m_statusLabel->setWordWrap(true);
     layout->addWidget(m_statusLabel);
+    {
+        QLabel *traceHeading = new QLabel(QStringLiteral("Data reports"), card);
+        traceHeading->setStyleSheet("color: #315C72; font-size: 14px; font-weight: 600;");
+        layout->addWidget(traceHeading);
+        m_responseTraceView = new QPlainTextEdit(card);
+        m_responseTraceView->setObjectName("controllerResponseTrace");
+        m_responseTraceView->setReadOnly(true);
+        m_responseTraceView->setMaximumBlockCount(1200);
+        m_responseTraceView->setMinimumHeight(130);
+        m_responseTraceView->setPlaceholderText(QStringLiteral("Waiting for data reports..."));
+        layout->addWidget(m_responseTraceView, 1);
+    }
     QHBoxLayout *actions = new QHBoxLayout;
     m_exportButton = new QPushButton(Language::text("导出 BIN"), card);
     m_exportButton->setObjectName("exportControllerBinButton");
@@ -113,6 +138,11 @@ ControllerFirmwareDialog::ControllerFirmwareDialog(Target target, QWidget *paren
     layout->addLayout(actions);
     outer->addWidget(card, 1);
     if (m_session) {
+        if (m_responseTraceView) {
+            connect(m_session, &ControllerOtaSession::responseTraceBatch, this, [this](const QString &messages) {
+                appendResponseTrace(messages);
+            });
+        }
         connect(m_session, &ControllerOtaSession::statusChanged, this, [this](const QString &status) {
             m_statusLabel->setText(status);
             updateControls();
@@ -126,15 +156,28 @@ ControllerFirmwareDialog::ControllerFirmwareDialog(Target target, QWidget *paren
                 [this](bool accepted, const QString &message) {
             m_transferCompleted = accepted;
             const QString acceptedMessage = m_target == MainController
-                ? Language::text("传输完成，主控将重启；请等待并核实实际固件版本。")
-                : Language::text("主控已接收分控固件并开始分发；各分控升级结果请逐一核实。");
+                ? Language::text("传输完成；请等待并核实主控状态和实际固件版本。")
+                : Language::text("主控已接收分控固件；分发和各分控升级结果请逐一核实。");
             m_statusLabel->setText(accepted ? acceptedMessage : message);
+            if (m_responseTraceView)
+                appendResponseTrace(accepted ? QStringLiteral("Transfer complete. Verify controller.")
+                                             : QStringLiteral("Transfer stopped."));
             updateControls();
         });
     }
     if (m_session && m_session->distributionPending())
         m_statusLabel->setText(Language::text("上次分控分发状态未确认；新升级前请先核实各分控。"));
     updateControls();
+}
+
+void ControllerFirmwareDialog::appendResponseTrace(const QString &message)
+{
+    if (!m_responseTraceView) return;
+    QScrollBar *scroll = m_responseTraceView->verticalScrollBar();
+    const int previous = scroll->value();
+    const bool atBottom = previous >= scroll->maximum() - 2;
+    m_responseTraceView->appendPlainText(message);
+    if (!atBottom) scroll->setValue(previous);
 }
 
 // 选择本地 HEX 固件并交给解析流程。
@@ -243,6 +286,7 @@ void ControllerFirmwareDialog::exportBinary()
 void ControllerFirmwareDialog::updateControls()
 {
     const bool busy = m_session && m_session->active();
+    m_transferLockHint->setVisible(busy);
     m_chooseButton->setEnabled(!busy);
     m_closeButton->setEnabled(!busy);
     m_exportButton->setEnabled(!busy && !m_prepared.binary.isEmpty());
@@ -293,9 +337,20 @@ void ControllerFirmwareDialog::beginUpgrade()
     QString error;
     const auto target = m_target == MainController ? ControllerOtaProtocol::MainController
                                                     : ControllerOtaProtocol::SubControllers;
+    if (m_responseTraceView) m_responseTraceView->clear();
     if (!m_session->start(target, m_prepared.binary,
                           m_prepared.version, &error)) m_statusLabel->setText(error);
     updateControls();
+}
+
+// 拦截 accept()/done() 等可能绕过关闭按钮的退出方式。
+void ControllerFirmwareDialog::done(int result)
+{
+    if (m_session && m_session->active()) {
+        m_statusLabel->setText(Language::text("升级传输进行中，请等待结果。"));
+        return;
+    }
+    QDialog::done(result);
 }
 
 // 处理关闭请求，避免界面关闭时忽略正在进行的传输。
